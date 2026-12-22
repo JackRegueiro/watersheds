@@ -78,6 +78,24 @@ export class Atlas {
   /** The bay, sound or lake it empties into, when that says more than the neighbour's name. */
   into(r: Ref) { return this.t[r.L].into[r.i] ?? ''; }
 
+  /** The fewest shapes that draw a set of subwatersheds: whole units where possible, going finer only where the set cuts through one. */
+  cover(set: Int32Array) {
+    const count = [6, 7].map((L) => new Int32Array(this.count(L))), refs: { L: number; i: number; s: string }[] = [], has = new Set(set);
+    for (const i of set) { const x = { L: DEEPEST, i }; count[0][this.ancestor(x, 6).i]++; count[1][this.ancestor(x, 7).i]++; }
+    const partial = (L: 6 | 7, i: number) => count[L - 6][i] > 0 && count[L - 6][i] < this.inside({ L, i }, DEEPEST)!;
+    count[0].forEach((n, i) => {
+      if (!n) return; if (!partial(6, i)) { refs.push({ L: 6, i, s: 'up' }); return; }
+      refs.push({ L: 6, i, s: 'deeper' });
+      const [a, z] = this.range({ L: 6, i }, 7);
+      for (let k = a; k < z; k++) {
+        if (!partial(7, k)) { refs.push({ L: 7, i: k, s: count[1][k] ? 'up' : 'off' }); continue; }
+        refs.push({ L: 7, i: k, s: 'deeper' });
+        const [c, d] = this.range({ L: 7, i: k }, DEEPEST); for (let h = c; h < d; h++) refs.push({ L: DEEPEST, i: h, s: has.has(h) ? 'up' : 'off' });
+      }
+    });
+    return refs;
+  }
+
   code(r: Ref): string {
     if (r.L < 5) return '';
     const c = this.t[r.L].code!;
@@ -114,6 +132,7 @@ export class Atlas {
   names(L: number) { return this.t[L]?.name ?? []; }
 }
 
+export const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 export const slugify = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 export const same = (a: Ref | null, b: Ref | null) => a === b || (!!a && !!b && a.L === b.L && a.i === b.i);
 

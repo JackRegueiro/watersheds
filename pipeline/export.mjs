@@ -58,7 +58,7 @@ const inRing = (x, y, r) => { let c = false; for (let i = 0, n = r.length, j = n
 const find = (lon, lat) => { const x = (lon + 180) * Q, y = -(lat + 90) * Q; for (const [h, p] of grid.get(Math.floor(x / C) + ',' + Math.floor(y / C)) ?? []) if (inRing(x, y, p[0]) && !p.slice(1).some((q) => inRing(x, y, q))) return h; return -1; };
 const rows = [], skip = new Set(['PPLX', 'PPLH', 'PPLQ', 'PPLW', 'PPLCH']); let lost = 0;
 for (const line of fs.readFileSync(cities, 'utf8').split('\n')) {
-  const f = line.split('\t'); if (!['US', 'PR', 'VI', 'GU', 'AS', 'MP'].includes(f[8]) || skip.has(f[7])) continue;
+  const f = line.split('\t'); if (!['US', 'PR', 'VI', 'GU', 'AS', 'MP'].includes(f[8]) || skip.has(f[7]) || f[0] === '4300488') continue; // Meads, Kentucky: a hamlet listed with 288,649 people
   const h = find(+f[5], +f[4]); if (h < 0) { lost++; continue; }
   rows.push([f[1], f[8] === 'US' ? f[10] : f[8], Math.round(+f[5] * 1000), Math.round(+f[4] * 1000), +f[14], h]);
 }

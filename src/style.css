@@ -21,6 +21,13 @@ button { cursor: pointer; border: 0; background: none; padding: 0; text-align: l
 h1 { margin: 0 0 12px; font: italic 500 25px/1.1 var(--water); letter-spacing: -0.005em; text-wrap: balance; }
 #scroll { flex: 1; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
 
+#panel header { position: relative; }
+#panel h1 { padding-right: 84px; }
+#play { position: absolute; top: 20px; right: 20px; display: flex; align-items: center; gap: 6px; height: 38px; padding: 0 14px 0 10px; border-radius: var(--r); background: var(--drop); color: #fff; font-weight: 600; }
+#play:hover { background: #bf2f0f; }
+#play svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; }
+#play:focus-visible, .act.main:focus-visible { outline-color: var(--ink); }
+#play:focus-visible { outline-color: #fff; }
 #search { position: relative; }
 #search > svg { position: absolute; left: 11px; top: 11px; width: 20px; fill: none; stroke: var(--soft); stroke-width: 2; stroke-linecap: round; }
 #q { width: 100%; height: 42px; padding: 0 12px 0 40px; border: 0; border-radius: var(--r); background: #fff; color: var(--ink); font-size: 16px; }
@@ -51,10 +58,10 @@ h1 { margin: 0 0 12px; font: italic 500 25px/1.1 var(--water); letter-spacing: -
 .switch input:checked + i::after { transform: translateX(14px); }
 .switch input:focus-visible + i { outline: 3px solid var(--drop); outline-offset: 2px; }
 
-#detail { padding: 18px 20px 28px; }
-#detail h2 { margin: 0; font: italic 500 29px/1.08 var(--water); letter-spacing: -0.01em; text-wrap: balance; overflow-wrap: break-word; }
+#detail, #game { padding: 18px 20px 28px; }
+#detail h2, #game h2 { margin: 0; font: italic 500 29px/1.08 var(--water); letter-spacing: -0.01em; text-wrap: balance; overflow-wrap: break-word; }
 #detail h3 { margin: 24px 0 6px; font-size: 15px; font-weight: 600; }
-#detail p { margin: 10px 0 0; }
+#detail p, #game p { margin: 10px 0 0; }
 .kind { color: var(--soft); font-size: 14px; margin: 0 0 4px !important; }
 .up { display: inline-flex; align-items: center; gap: 6px; margin: 0 0 10px -6px; padding: 4px 8px 4px 6px; border-radius: 7px; color: var(--river); font-size: 14px; font-weight: 600; }
 .up:hover { background: var(--wash); }
@@ -89,6 +96,48 @@ h1 { margin: 0 0 12px; font: italic 500 25px/1.1 var(--water); letter-spacing: -
 .legs small { font-size: 13px; font-variant-numeric: tabular-nums; }
 .big { font-size: 22px; font-weight: 600; letter-spacing: -0.01em; }
 
+/* the game takes over the panel, and hides the buttons that would give answers away */
+.playing #panel > header, .playing #scroll, .playing #grip, .playing [data-do=locate], .playing [data-do=layers], .playing.hard [data-do=tilt] { display: none; }
+#game { flex: 1; overflow-y: auto; overscroll-behavior: contain; }
+#game .kind { margin: 0 0 4px !important; }
+#game .acts + .kind { margin: 14px 0 0 !important; }
+#game .pick + .kind { margin: 8px 0 0 !important; }
+.modes { display: grid; gap: 12px; margin: 18px 0 20px; }
+.modes dt { font-weight: 600; }
+.modes dd { margin: 0; color: var(--soft); }
+.pick { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; padding: 3px; border-radius: var(--r); background: var(--wash); }
+.pick button { min-height: 38px; border-radius: 8px; text-align: center; font-weight: 600; }
+.pick button[aria-pressed=true] { background: var(--sea); color: #fff; }
+.done { margin: 0 !important; }
+.act:disabled, .act.main:disabled:hover { background: var(--wash); color: #5f757f; cursor: default; }
+.bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 18px; }
+.bar .up { margin-bottom: 0; }
+.bar ol { display: flex; gap: 5px; margin: 0; padding: 0; list-style: none; }
+.bar li { position: relative; width: 24px; height: 24px; border-radius: 6px; overflow: hidden; background: var(--wash); box-shadow: inset 0 0 0 1.5px #c4d1d3; }
+.bar li.now { box-shadow: inset 0 0 0 2.5px var(--drop); }
+.bar li i { position: absolute; left: 0; right: 0; bottom: 0; background: var(--river); }
+.bar b { min-width: 52px; text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
+.score { color: var(--soft); }
+.score b { margin-right: 4px; font-size: 44px; line-height: 1; font-weight: 700; letter-spacing: -0.02em; color: var(--river); font-variant-numeric: tabular-nums; }
+#game .score { margin: 0 0 8px; }
+.tally { display: grid; gap: 10px; margin: 18px 0 0; padding: 0; list-style: none; }
+.tally li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 3px 12px; }
+.tally i { grid-row: 2; grid-column: 1 / -1; height: 6px; border-radius: 3px; background: var(--wash); overflow: hidden; }
+.tally u { display: block; height: 100%; background: var(--river); }
+.tally b { font-weight: 600; font-variant-numeric: tabular-nums; }
+
+.mark { pointer-events: none; }
+.mark.guess { pointer-events: auto; cursor: grab; }
+.mark svg { display: block; overflow: visible; filter: drop-shadow(0 2px 3px rgba(6, 30, 42, .45)); stroke: #fff; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.mark path, .mark circle { fill: var(--c); }
+.mark circle + path { fill: none; }
+.mark.rain { --c: var(--drop); }
+.mark.guess { --c: var(--ink); }
+.mark.guess circle { fill: #fff; stroke: none; }
+.mark.sea, .mark.yes { --c: var(--river); }
+.mark.no { --c: #a8261a; }
+.mark b { position: absolute; left: 50%; top: calc(100% + 3px); transform: translateX(-50%); padding: 2px 8px; border-radius: 6px; background: #fff; color: var(--ink); font: 600 13px/1.35 var(--sans); white-space: nowrap; box-shadow: 0 1px 5px rgba(6, 30, 42, .35); }
+
 #tip { position: absolute; z-index: 1; pointer-events: none; max-width: 260px; padding: 7px 11px 8px; border-radius: 8px; background: var(--ink); color: #fff; box-shadow: 0 4px 16px rgba(6, 30, 42, .3); }
 #tip b { display: block; font: italic 500 18px/1.15 var(--water); }
 #tip small { font-size: 13px; color: #c3d5dc; }
@@ -120,7 +169,19 @@ h1 { margin: 0 0 12px; font: italic 500 25px/1.1 var(--water); letter-spacing: -
   #grip { display: block; width: 100%; padding: 9px 18px 7px; background: var(--sea); color: #fff; border-radius: 16px 16px 0 0; }
   #grip span { display: block; width: 40px; height: 5px; margin: 0 auto 7px; border-radius: 3px; background: rgba(255, 255, 255, .5); }
   #grip b { display: block; font: italic 500 21px/1.2 var(--water); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  #panel header { padding: 4px 16px 14px; }
+  #panel header { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; padding: 4px 16px 14px; }
+  #play { position: static; order: 2; height: 42px; }
+  .playing #panel { height: auto; max-height: 74dvh; transform: none; }
+  #game { padding: 14px 18px calc(16px + env(safe-area-inset-bottom)); border-radius: 16px 16px 0 0; }
+  #game h2 { font-size: 24px; }
+  #game p { margin-top: 6px; }
+  #game .acts { margin-top: 12px; }
+  .bar { margin-bottom: 10px; }
+  .modes, .playing #tools .words { display: none; } /* each round explains itself, and the map needs the room */
+  .pick { margin-top: 12px; }
+  .score b { font-size: 34px; }
+  .playing #toast { bottom: calc(var(--sheet, 200px) + 16px); }
+  .playing .maplibregl-ctrl-bottom-right { bottom: var(--sheet, 200px); }
   #hits { max-height: 44dvh; }
   .rung, .parts button { min-height: 42px; }
   #tip { display: none; }

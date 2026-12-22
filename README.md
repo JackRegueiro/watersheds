@@ -38,6 +38,18 @@ USGS has two broader levels of its own, but they are administrative regions. The
 - **Terrain shading and 3D** load from Mapterhorn over the internet. Everything else is in `public/data`.
 - **Two names have changed in federal data.** The map labels "Gulf of Mexico (Gulf of America)" and "Lake America (Lake Ontario)", and search finds either.
 
+## The game
+
+Press **Play**, or open the site with `#play` on the end of the address. Each game is five rounds, worth up to 1,000 points each:
+
+- **Splashdown**: a raindrop lands near a town. Click where its water reaches the sea, or say that it never does.
+- **Passing Through**: drop a pin whose water passes one place but not another. A near miss scores a little.
+- **On the Edge**: drop a pin in a state, inside a given drainage area and as close to its edge as you dare. Crossing the edge scores nothing.
+
+Easy shows the biggest rivers, Normal hides them, and Hard hides cities and terrain too. Today's game is the same for everyone, and any other game can be shared by its link (`#play-` and a code). Scores are kept in the player's own browser. The game covers the lower 48 states except Florida, where canals send some water both ways.
+
+Guesses are judged by following the water, not by the name of the basin, and distances are measured to divides accurate to about 250 metres.
+
 ## Hosting
 
 The site is published at https://jackregueiro.github.io/watersheds/. Every push to `main` rebuilds and republishes it through `.github/workflows/deploy.yml`.
@@ -50,6 +62,8 @@ To host it somewhere else, upload `dist/` (about 170 MB) to any static host. The
 - `src/map.ts`: map layers and highlights
 - `src/tiles.ts`: tile loading, with sharing and retries
 - `src/flow.ts`: downstream and upstream paths
+- `src/game.ts`: the game's screens, guesses and answers
+- `src/rounds.ts`: the game's rules, choice of rounds and scoring
 - `src/data.ts`, `src/search.ts`, `src/palette.ts`: watershed records, search, colours
 
 ## Rebuilding the data
@@ -88,7 +102,11 @@ node pipeline/tiles.mjs WORK public/data
 node pipeline/export.mjs WORK cities500.txt public/data
 ```
 
-`verify.mjs` compares every shape's area with the USGS figure, looks for outlines that fail to close, and checks that all 103,068 subwatersheds reach an end point. It exits with an error if any check fails. After editing only `hierarchy.txt`, start from `units.mjs`.
+```bash
+node --no-warnings pipeline/game.mjs WORK public/data
+```
+
+`verify.mjs` compares every shape's area with the USGS figure, looks for outlines that fail to close, and checks that all 103,068 subwatersheds reach an end point. It exits with an error if any check fails. `game.mjs` picks the game's rounds and saves the divides it scores against. It prints each place and state it matched, so read through them after a data change. After editing only `hierarchy.txt`, start from `units.mjs`.
 
 ## Sources
 

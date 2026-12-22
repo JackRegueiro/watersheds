@@ -5,7 +5,9 @@
  * shared, cancelled only when nobody wants it any more, and tried again if the connection drops, because the map itself
  * never retries and would leave a hole.
  */
+import { VectorTile } from '@mapbox/vector-tile';
 import { addProtocol } from 'maplibre-gl';
+import { PbfReader } from 'pbf';
 import { FetchSource, PMTiles, Protocol, type RangeResponse } from 'pmtiles';
 
 const TRIES = 4, KEEP = 500;
@@ -25,10 +27,10 @@ interface Shared { tile: Promise<ArrayBuffer | undefined>; stop: AbortController
 const files = new Map<string, PMTiles>(), shared = new Map<string, Shared>();
 const cancelled = () => new DOMException('Tile no longer needed', 'AbortError');
 
-export function registerTiles() {
-  const protocol = new Protocol();
-  const open = (url: string) => { let f = files.get(url); if (!f) { f = new PMTiles(new SteadySource(url)); files.set(url, f); protocol.add(f); } return f; };
+const protocol = new Protocol();
+const open = (url: string) => { let f = files.get(url); if (!f) { f = new PMTiles(new SteadySource(url)); files.set(url, f); protocol.add(f); } return f; };
 
+export function registerTiles() {
   addProtocol('pmtiles', async (request, abort) => {
     const [, url, z, x, y] = request.url.match(/^pmtiles:\/\/(.+?)(?:\/(\d+)\/(\d+)\/(\d+))?$/)!, file = open(url);
     if (z === undefined) return protocol.tile(request, abort);
@@ -53,4 +55,21 @@ export function registerTiles() {
     const data = await Promise.race([mine.tile, left]);
     return { data: data ? data.slice(0) : new ArrayBuffer(0) }; // a copy, because the map takes ownership of what it is given
   });
+}
+
+/**
+ * The subwatershed at an exact spot, or -1 off the map. Reads the most detailed tile, however far out the map is zoomed,
+ * because the shapes on screen are simplified and could put a point on the wrong side of a divide.
+ */
+export async function unitAt(url: string, [lng, lat]: [number, number]): Promise<number> {
+  const n = 512, s = Math.sin((lat * Math.PI) / 180), fx = ((lng + 180) / 360) * n, fy = (0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * n;
+  const got = await open(url).getZxy(9, Math.floor(fx), Math.floor(fy)).catch((e) => { files.delete(url); throw e; }); if (!got) return -1;
+  const layer = new VectorTile(new PbfReader(new Uint8Array(got.data))).layers.u8; if (!layer) return -1;
+  const x = (fx % 1) * layer.extent, y = (fy % 1) * layer.extent;
+  for (let k = 0; k < layer.length; k++) {
+    const f = layer.feature(k); let inside = false;
+    for (const r of f.loadGeometry()) for (let i = 0, j = r.length - 1; i < r.length; j = i++) if (r[i].y > y !== r[j].y > y && x < ((r[j].x - r[i].x) * (y - r[i].y)) / (r[j].y - r[i].y) + r[i].x) inside = !inside;
+    if (inside) return Number(f.id);
+  }
+  return -1;
 }

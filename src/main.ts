@@ -1,12 +1,12 @@
 import './style.css';
-import { Atlas, LEVELS, DEEPEST, CLOSED, CANADA, comparison, miles, same, sqmi, stateName, type Ref } from './data';
+import { Atlas, LEVELS, DEEPEST, CLOSED, CANADA, comparison, esc, miles, same, sqmi, stateName, type Ref } from './data';
 import { Flow, distance, type Pt } from './flow';
 import { Atlasmap, FIRST_ZOOM } from './map';
 import { Search, type Hit } from './search';
+import { Game } from './game';
 import { colorOf } from './palette';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
-const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const plural = (n: number, L: number) => `${n.toLocaleString('en-US')} ${(n === 1 ? LEVELS[L]!.one : LEVELS[L]!.many).toLowerCase()}`;
 const small = matchMedia('(max-width: 760px)');
 const LOWER48: [number, number, number, number] = [-125, 24.2, -66.6, 49.6];
@@ -30,6 +30,7 @@ let fine = false;
 /** Phones start further out, so they switch a little sooner. */
 function autoLevel(zoom: number) { const z = zoom + (small.matches ? 0.8 : 0); let L = 1; for (let k = 2; k <= DEEPEST; k++) if (z >= STEPS[k]) L = k; return L; }
 function refreshLevel() {
+  if (game.active) return;
   const z = map.gl.getZoom(), browsing = state.mode === 'browse'; let L = (browsing ? state.pin : null) ?? autoLevel(z);
   if (browsing && state.pin === null && state.sel) L = Math.max(L, atlas.splits(state.sel)); // a selection always shows its parts
   while (L > 1 && z < FIRST_ZOOM[L] - 0.01) L--;
@@ -58,7 +59,9 @@ function select(r: Ref | null, opts: { fly?: boolean; push?: boolean } = {}) {
 function home() { map.fit(LOWER48, padding()); }
 function goUp() { if (!state.sel) return; const w = atlas.widest(state.sel); select(atlas.parent(w)); }
 function fromHash() {
-  const s = decodeURIComponent(location.hash.slice(1)); if (!s) { if (state.sel) select(null, { push: false }); return; }
+  const s = decodeURIComponent(location.hash.slice(1));
+  if (/^play(-|$)/.test(s)) { if (!game.active) openGame(s.slice(5)); return; }
+  if (game.active) game.close(); if (!s) { if (state.sel) select(null, { push: false }); return; }
   const r = atlas.fromSlug(s); if (r && !same(r, state.sel)) select(r, { push: false });
 }
 
@@ -150,21 +153,9 @@ async function showUpstream() {
   const r = state.sel; if (!r) return;
   toast('Collecting everything upstream', true); const [f] = await Promise.all([getFlow(), fineReady]); toast(null);
   leaveMode(); state.mode = 'upstream'; refreshLevel();
-  const set = f.upstream(atlas.outlet(r)), count = [6, 7].map((L) => new Int32Array(atlas.count(L))), refs: { L: number; i: number; s: string }[] = [], b = [Infinity, Infinity, -Infinity, -Infinity]; let km2 = 0;
-  for (const h of set) { const x = { L: 8, i: h }; km2 += atlas.km2(x); count[0][atlas.ancestor(x, 6).i]++; count[1][atlas.ancestor(x, 7).i]++; const p = atlas.point(x); b[0] = Math.min(b[0], p[0]); b[1] = Math.min(b[1], p[1]); b[2] = Math.max(b[2], p[0]); b[3] = Math.max(b[3], p[1]); }
-  const partial = (L: 6 | 7, i: number) => count[L - 6][i] > 0 && count[L - 6][i] < atlas.inside({ L, i }, 8)!;
-  const covered = new Set(set);
-  count[0].forEach((n, i) => { // whole units where possible, going finer only where the boundary cuts through one
-    if (!n) return; if (!partial(6, i)) { refs.push({ L: 6, i, s: 'up' }); return; }
-    refs.push({ L: 6, i, s: 'deeper' });
-    const [a, z] = atlas.range({ L: 6, i }, 7);
-    for (let k = a; k < z; k++) {
-      if (!partial(7, k)) { refs.push({ L: 7, i: k, s: count[1][k] ? 'up' : 'off' }); continue; }
-      refs.push({ L: 7, i: k, s: 'deeper' });
-      const [c, d] = atlas.range({ L: 7, i: k }, 8); for (let h = c; h < d; h++) refs.push({ L: 8, i: h, s: covered.has(h) ? 'up' : 'off' });
-    }
-  });
-  map.upstream(refs); map.fit([b[0] - 0.1, b[1] - 0.1, b[2] + 0.1, b[3] + 0.1], padding());
+  const set = f.upstream(atlas.outlet(r)), b = [Infinity, Infinity, -Infinity, -Infinity]; let km2 = 0;
+  for (const h of set) { const x = { L: 8, i: h }; km2 += atlas.km2(x); const p = atlas.point(x); b[0] = Math.min(b[0], p[0]); b[1] = Math.min(b[1], p[1]); b[2] = Math.max(b[2], p[0]); b[3] = Math.max(b[3], p[1]); }
+  map.upstream(atlas.cover(set)); map.fit([b[0] - 0.1, b[1] - 0.1, b[2] + 0.1, b[3] + 0.1], padding());
   const like = comparison(km2);
   $('detail').innerHTML = `<button type="button" class="up" data-act="leave">${icon.back}${esc(atlas.name(r))}</button><h2>Upstream of ${esc(atlas.name(r))}</h2>
     <p>Rain anywhere in the blue area passes through the outlet of ${esc(atlas.name(r))}.</p>
@@ -183,6 +174,17 @@ function nearestUnit(sub: number, pt: Pt) {
   return best;
 }
 
+// ------------------------------------------------------------ the game
+const game = new Game($('game'), { atlas, map, flow: getFlow, ready: () => fineReady, toast, small, frame: LOWER48, flat: () => { const b = document.querySelector('[data-do=tilt]')!; if (map.tilted) { b.setAttribute('aria-pressed', 'false'); map.tilt(false); } }, closed: () => {
+  for (const box of document.querySelectorAll<HTMLInputElement>('[data-layer]')) map.toggle(box.dataset.layer as 'rivers', box.checked);
+  shownOnce = false; refreshLevel(); drawRungs(); drawDetail(); home(); if (/^#play/.test(location.hash)) history.pushState(null, '', location.pathname + location.search);
+} });
+function openGame(code = '') {
+  select(null, { fly: false, push: false }); setHover(null); map.gl.getCanvas().style.cursor = ''; if (!/^#play/.test(location.hash)) history.pushState(null, '', '#play');
+  $('layers').hidden = true; document.querySelector('[data-do=layers]')!.setAttribute('aria-expanded', 'false'); game.open(code);
+}
+$('play').addEventListener('click', () => openGame());
+
 // ------------------------------------------------------------ messages
 let toastTimer = 0;
 function toast(msg: string | null, hold = false) { clearTimeout(toastTimer); const t = $('toast'); t.hidden = !msg; if (msg) { t.textContent = msg; if (!hold) toastTimer = window.setTimeout(() => (t.hidden = true), 5200); } }
@@ -192,10 +194,11 @@ const refOf = (e: Event) => { const el = (e.target as HTMLElement).closest<HTMLE
 
 map.gl.on('zoom', refreshLevel);
 let pending = 0;
-map.gl.on('mousemove', (e) => { if (small.matches || state.mode !== 'browse') return; cancelAnimationFrame(pending); pending = requestAnimationFrame(() => { if (map.gl.isMoving()) return setHover(null); const r = map.at(e.point); map.gl.getCanvas().style.cursor = r ? 'pointer' : ''; setHover(r, e.point); }); });
+map.gl.on('mousemove', (e) => { if (small.matches || game.active || state.mode !== 'browse') return; cancelAnimationFrame(pending); pending = requestAnimationFrame(() => { if (map.gl.isMoving()) return setHover(null); const r = map.at(e.point); map.gl.getCanvas().style.cursor = r ? 'pointer' : ''; setHover(r, e.point); }); });
 map.gl.on('movestart', () => setHover(null));
 map.gl.getCanvas().addEventListener('mouseleave', () => { cancelAnimationFrame(pending); setHover(null); });
 map.gl.on('click', (e) => {
+  if (game.active) return game.tap([e.lngLat.lng, e.lngLat.lat]);
   if (state.mode !== 'browse') return leaveMode();
   const r = map.at(e.point); if (!r) return;
   const sub = map.subbasinAt(e.point); state.spot = null;
@@ -231,7 +234,7 @@ $('tools').addEventListener('click', (e) => {
   switch (b.dataset.do) {
     case 'in': map.gl.zoomIn(); break;
     case 'out': map.gl.zoomOut(); break;
-    case 'home': select(null); break;
+    case 'home': if (game.active) game.home(); else select(null); break;
     case 'globe': map.globe(press()); break;
     case 'tilt': map.tilt(press()); break;
     case 'layers': { const open = $('layers').hidden; $('layers').hidden = !open; b.setAttribute('aria-expanded', String(open)); break; }
@@ -271,7 +274,7 @@ q.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') { q.value = ''; q.blur(); e.stopPropagation(); }
 });
 hitsEl.addEventListener('pointerdown', (e) => { const li = (e.target as HTMLElement).closest<HTMLElement>('[data-k]'); if (li) { e.preventDefault(); choose(Number(li.dataset.k)); } });
-addEventListener('keydown', (e) => { if (e.target instanceof HTMLInputElement) return; if (e.key === '/') { e.preventDefault(); q.focus(); } if (e.key === 'Escape') { if (state.mode !== 'browse') leaveMode(); else goUp(); } });
+addEventListener('keydown', (e) => { if (e.target instanceof HTMLInputElement) return; if (game.active) { if (e.key === 'Enter' && !(e.target instanceof HTMLButtonElement)) game.enter(); return; } if (e.key === '/') { e.preventDefault(); q.focus(); } if (e.key === 'Escape') { if (state.mode !== 'browse') leaveMode(); else goUp(); } });
 const openSheet = (open: boolean) => { $('panel').classList.toggle('open', open); $('grip').setAttribute('aria-expanded', String(open)); };
 $('grip').addEventListener('click', () => openSheet(!$('panel').classList.contains('open')));
 addEventListener('popstate', fromHash); addEventListener('hashchange', fromHash);
@@ -283,4 +286,4 @@ const fineReady = atlas.openFine().then(async () => { await started; fine = true
 const townsReady = atlas.openTowns().then(async () => { await started; map.setTowns(atlas.towns); });
 Promise.all([started, fineReady, townsReady]).catch((e) => { console.error(e); toast('Part of the map could not be loaded. Reload the page to try again.', true); });
 await started;
-if (import.meta.env.DEV) Object.assign(window, { app: { atlas, map, state, select, trace, getFlow, search } });
+if (import.meta.env.DEV) Object.assign(window, { app: { atlas, map, state, select, trace, getFlow, search, game } });

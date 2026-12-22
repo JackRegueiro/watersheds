@@ -16,6 +16,7 @@
   <button id="grip" type="button" aria-expanded="false" aria-controls="panel"><span></span><b id="grip-label">Watersheds</b></button>
   <header>
     <h1>Watersheds of the United States</h1>
+    <button type="button" id="play"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2s-6 7-6 11a6 6 0 0 0 12 0c0-4-6-11-6-11Z"/></svg>Play</button>
     <div id="search">
       <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5"/><path d="m13 13 4.5 4.5"/></svg>
       <input id="q" type="search" placeholder="Search a river or your town" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="false" aria-controls="hits" aria-label="Search a river or your town">
@@ -29,6 +30,7 @@
     </section>
     <section id="detail" aria-live="polite"></section>
   </div>
+  <section id="game" aria-label="Game" aria-live="polite" hidden></section>
 </aside>
 
 <nav id="tools" aria-label="Map controls">
