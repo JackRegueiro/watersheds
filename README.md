@@ -40,7 +40,9 @@ USGS has two broader levels of its own, but they are administrative regions. The
 
 ## Hosting
 
-Upload `dist/` (about 170 MB) to any static host. The host must support HTTP range requests, because the browser reads small slices of the two `.pmtiles` files. No file is over 100 MB.
+The site is published at https://jackregueiro.github.io/watersheds/. Every push to `main` rebuilds and republishes it through `.github/workflows/deploy.yml`.
+
+To host it somewhere else, upload `dist/` (about 170 MB) to any static host. The host must support HTTP range requests, because the browser reads small slices of the two `.pmtiles` files. No file is over 100 MB.
 
 ## Code
 
