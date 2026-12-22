@@ -1,6 +1,6 @@
 /**
  * Builds the table of watersheds at all eight levels: names, sizes, nesting, drainage links, colours.
- *   node pipeline/units.mjs <wbd-dir> <work-dir>
+ *   node pipeline/units.mjs <wbd-dir> <work-dir> [canada.links.json]
  */
 import fs from 'node:fs';
 import polylabel from 'polylabel';
@@ -8,9 +8,9 @@ import { readDbf } from './dbf.mjs';
 import { readHierarchy, assignHuc6 } from './hierarchy.mjs';
 import { STRIDE, loadNet, assemble, arcPoints, lon, lat } from './mesh.mjs';
 
-const [wbd, work] = process.argv.slice(2), t0 = Date.now();
+const [wbd, work, crossing] = process.argv.slice(2), t0 = Date.now();
 const log = (...a) => console.log(((Date.now() - t0) / 1000).toFixed(1).padStart(5) + 's', ...a);
-const regions = fs.readdirSync(wbd).filter((d) => /^\d\d$/.test(d)).sort();
+const regions = fs.readdirSync(wbd).filter((d) => /^\d\d$/.test(d) && (crossing || d !== '30')).sort(); // without the crossings file, the U.S. alone
 const H = JSON.parse(fs.readFileSync(`${work}/huc12.json`)), N = H.length;
 const names = {}; for (const d of [6, 8, 10]) for (const r of regions) for (const x of readDbf(`${wbd}/${r}/WBDHU${d}.dbf`)) names[x['huc' + d]] = x.name;
 
@@ -61,15 +61,16 @@ const FIX = {
   '071200030305': '071200030306', '150503030310': '150503030607',
 };
 // Marked closed, but its largest way out is the Caloosahatchee Canal, which starts at Lake Hicpochee.
-const LINK = { '030902010200': '030902050202' };
+const LINK = { '030902010200': '030902050202', ...(crossing ? JSON.parse(fs.readFileSync(crossing)) : {}) };
 const to = new Int32Array(N), loose = [];
 S.forEach((s, i) => {
   const t = LINK[s.huc] ?? FIX[s.to] ?? s.to;
-  if (typeof t === 'number') to[i] = t;
+  if (crossing && s.to === '010100090601') { to[i] = -9; loose.push(i); } // a retired stretch of the St. John: carry on to the next one down
+  else if (typeof t === 'number') to[i] = t;
   else if (at.has(t)) to[i] = at.get(t);
   else if (/^OCEAN/i.test(t)) to[i] = -1;
   else if (/^CLOSED/i.test(t)) to[i] = -2;
-  else if (/^CANADA/i.test(t)) to[i] = -3;
+  else if (/^CANADA/i.test(t)) { to[i] = crossing ? -9 : -3; if (crossing) loose.push(i); }
   else if (/^MEXICO/i.test(t)) to[i] = -4;
   else { to[i] = -9; loose.push(i); }
 });
@@ -121,9 +122,9 @@ for (let L = 1; L <= 8; L++) assemble(net, of[L], U[L].length, L === 8 ? degFull
   const k = Math.cos(polys[0][0][1] * Math.PI / 180), rings = polys[0].map((r) => { const o = []; for (let j = 0; j < r.length; j += 2) o.push([r[j] * k, r[j + 1]]); o.push(o[0]); return o; });
   let w = Infinity, e = -Infinity; for (const p of rings[0]) { w = Math.min(w, p[0]); e = Math.max(e, p[0]); }
   const c = polylabel(rings, (e - w) / 40); u.pt = [c[0] / k, -c[1]];
-  // Bounds. The Aleutians cross the date line, so Alaska's far side counts as below -180. Oceans frame the lower 48.
+  // Bounds. The Aleutians cross the date line, so Alaska's far side counts as below -180. Oceans frame the lower 48 and Canada.
   const b = [Infinity, Infinity, -Infinity, -Infinity], alaska = S[u.start].huc.startsWith('19') || L === 1;
-  for (const [r] of polys) for (let j = 0; j < r.length; j += 2) { let x = r[j]; const y = -r[j + 1]; if (L <= 1 && (x < -128 || x > -60 || y < 24) && i !== of[1][at.get('190603010101') ?? 0]) continue; if (alaska && x > 0) x -= 360; b[0] = Math.min(b[0], x); b[1] = Math.min(b[1], y); b[2] = Math.max(b[2], x); b[3] = Math.max(b[3], y); }
+  for (const [r] of polys) for (let j = 0; j < r.length; j += 2) { let x = r[j]; const y = -r[j + 1]; if (L <= 1 && (x < -141.5 || x > -52 || y < 24) && i !== of[1][at.get('190603010101') ?? 0]) continue; if (alaska && x > 0) x -= 360; b[0] = Math.min(b[0], x); b[1] = Math.min(b[1], y); b[2] = Math.max(b[2], x); b[3] = Math.max(b[3], y); }
   u.box = b;
 });
 log('labels and bounds');
@@ -154,7 +155,7 @@ for (let L = 4; L <= 8; L++) {
 }
 log('neighbours sharing a colour, levels 2-8:', report.join(' '));
 
-fs.writeFileSync(`${work}/units.json`, JSON.stringify({ U, to: [...to], types: S.map((s) => s.type), linked: Object.keys(LINK).map((h) => at.get(h)) }));
+fs.writeFileSync(`${work}/units.json`, JSON.stringify({ U, to: [...to], types: S.map((s) => s.type), linked: ['030902010200'].map((h) => at.get(h)) }));
 const ends = {}; for (let i = 0; i < N; i++) { let c = i; while (to[c] >= 0) c = to[c]; const k = U[1][of[1][i]].name + ' => ' + (to[c] === -2 ? 'closed' : U[1][of[1][c]].name); ends[k] = (ends[k] ?? 0) + (S[i].km2 || 0); }
 log('grouped under => actually ends in (thousand km2)'); for (const [k, v] of Object.entries(ends).sort((a, b) => b[1] - a[1])) console.log('   ', k, Math.round(v / 1000));
 for (const n of ['Mississippi River', 'Ohio River', 'Missouri River', 'Columbia River']) for (const L of [2, 3]) for (const u of U[L]) if (u.name === n) console.log('   ', L, n, Math.round(u.km2), 'km2, upstream', u.up, '->', u.to < 0 ? u.to : U[L][u.to].name, u.box.map((x) => x.toFixed(1)).join(','));

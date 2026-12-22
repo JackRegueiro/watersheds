@@ -17,6 +17,8 @@ export class Search {
   find(query: string, limit = 24): Hit[] {
     const q = fold(query.trim()); if (q.length < 2) return [];
     const digits = q.replace(/^huc[\s-]*/, '');
+    const ca = q.match(/^(0[1-9]|1[01])([a-z])([a-z])?$/); // a Canadian drainage area, such as 05BH
+    if (ca) { const n = (c: string) => String(c.charCodeAt(0) - 96).padStart(2, '0'), r = this.atlas.fromSlug(`30${ca[1]}${n(ca[2])}${ca[3] ? n(ca[3]) : ''}`); if (r) return [this.hit(r)]; }
     if (/^\d{6,12}$/.test(digits)) { const r = this.atlas.fromSlug(digits); if (r) return [this.hit(r)]; }
     if (/^\d{4,5}$/.test(digits)) { const out: Hit[] = []; for (let i = 0; i < this.atlas.count(5); i++) if (this.atlas.code({ L: 5, i })?.startsWith(digits)) out.push(this.hit({ L: 5, i })); return out; }
     const qs = [q, ...SWAPS.filter(([re]) => re.test(q)).map(([re, s]) => q.replace(re, s))], found: { s: number; hit: () => Hit; key: string }[] = [];

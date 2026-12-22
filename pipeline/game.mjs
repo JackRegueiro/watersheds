@@ -13,11 +13,11 @@ import { STRIDE, loadNet, typed, arcPoints, lon, lat } from './mesh.mjs';
 const [work, out] = process.argv.slice(2), read = (f) => fs.readFileSync(`${out}/${f}.gz`);
 globalThis.fetch = async (url) => new Response(read(String(url).split('data/')[1].replace(/\.gz$/, '')));
 const vite = await createServer({ root: fileURLToPath(new URL('..', import.meta.url)), logLevel: 'error', server: { middlewareMode: true, hmr: false, watch: null }, appType: 'custom', optimizeDeps: { noDiscovery: true } });
-const { Atlas } = await vite.ssrLoadModule('/src/data.ts'), { Flow, distance } = await vite.ssrLoadModule('/src/flow.ts'), { Judge, TARGETS, within } = await vite.ssrLoadModule('/src/rounds.ts');
+const { Atlas, PROVINCES } = await vite.ssrLoadModule('/src/data.ts'), { Flow, distance } = await vite.ssrLoadModule('/src/flow.ts'), { Judge, TARGETS, within } = await vite.ssrLoadModule('/src/rounds.ts');
 const atlas = await Atlas.open(); await atlas.openFine(); await atlas.openTowns();
 const flow = await Flow.open(), bank = { pins: [], edge: [], pass: [], marks: [], systems: [], divides: [] }, judge = new Judge(atlas, flow, bank);
 const N = atlas.count(8), pt = (h) => atlas.point({ L: 8, i: h }), km2 = (h) => atlas.km2({ L: 8, i: h }), sum = (hs) => hs.reduce((a, h) => a + km2(h), 0), up = (h) => atlas.upstreamKm2({ L: 8, i: h });
-const usa = Object.fromEntries(JSON.parse(zlib.gunzipSync(read('usa.json'))).features.map((f) => [f.properties.STUSPS, f.geometry.type === 'Polygon' ? [f.geometry.coordinates] : f.geometry.coordinates]));
+const usa = Object.fromEntries(['usa.json', 'provinces.json'].flatMap((f) => JSON.parse(zlib.gunzipSync(read(f))).features).map((f) => [f.properties.STUSPS, f.geometry.type === 'Polygon' ? [f.geometry.coordinates] : f.geometry.coordinates]));
 
 // ------------------------------------------------------------ divides: borders where the two sides end up in different places
 const member = TARGETS.map((t) => Uint8Array.from({ length: N }, (_, h) => (judge.reaches(h, t) ? 1 : 0)));
@@ -39,8 +39,8 @@ for (const [key, list] of runs) { // join pieces end to end
 
 // ------------------------------------------------------------ On the Edge: a state, and a target that covers a fair part of it
 const AIMS = {
-  gulf: 'PA NC VA MN ND WI NM CO WY OH IN', atlantic: 'GA NC VA PA MD', pacific: 'MT CO NM UT CA OR WY', 'hudson-bay': 'ND MN', closed: 'NV UT OR',
-  lakes: 'OH IN WI MN', mississippi: 'AL MS WI MN', colorado: 'CO UT WY NM NV', columbia: 'MT OR WA ID NV', 'rio-grande': 'TX NM', chesapeake: 'PA VA WV', missouri: 'CO MT WY MO IA KS ND', ohio: 'OH IN IL PA TN VA NC KY',
+  gulf: 'PA NC VA MN ND WI NM CO WY OH IN', atlantic: 'GA NC VA PA MD ON QC', pacific: 'MT CO NM UT CA OR WY BC', 'hudson-bay': 'ND MN AB SK ON QC', arctic: 'AB BC SK', closed: 'NV UT OR',
+  lakes: 'OH IN WI MN ON', mississippi: 'AL MS WI MN', colorado: 'CO UT WY NM NV', columbia: 'MT OR WA ID NV', 'rio-grande': 'TX NM', chesapeake: 'PA VA WV', missouri: 'CO MT WY MO IA KS ND', ohio: 'OH IN IL PA TN VA NC KY',
 };
 const inState = new Map(); const statePoints = (s) => inState.get(s) ?? inState.set(s, Array.from({ length: N }, (_, h) => h).filter((h) => within(pt(h), usa[s]))).get(s);
 const report = [];
@@ -55,7 +55,7 @@ TARGETS.forEach((t, k) => {
 
 // ------------------------------------------------------------ Passing Through: places on big rivers, matched to the big river beside them
 // After "=", a better spot or unit to test: past the point where a side river joins in town, or where a canyon ends.
-const PLACES = `New Orleans -90.06 29.95|Memphis -90.07 35.14|St. Louis -90.18 38.63|St. Paul -93.09 44.94|Dubuque -90.65 42.5|Omaha -95.92 41.26|Kansas City -94.5 39.13|Bismarck -100.82 46.81|Pittsburgh -80.02 40.44|Cincinnati -84.51 39.09|Louisville -85.76 38.26|Nashville -86.77 36.17|Chattanooga -85.31 35.06|Tulsa -96 36.14|Little Rock -92.27 34.75|Albuquerque -106.68 35.09|El Paso -106.5 31.75|Laredo -99.51 27.5|Detroit -83.05 42.32|Niagara Falls -79.07 43.08|Philadelphia -75.14 39.94 = Woodbury Creek|Washington, D.C. -77.04 38.87|Harrisburg -76.89 40.26|Albany -73.75 42.65|Fargo -96.78 46.88 = City of Fargo|the Grand Canyon -112.1 36.1 = -113.9 36.1|Hoover Dam -114.74 36.02|the Columbia River Gorge -121.5 45.7 = -122.25 45.56|Grand Coulee Dam -118.98 47.96|Denver -105.01 39.75|Sacramento -121.51 38.58`;
+const PLACES = `New Orleans -90.06 29.95|Memphis -90.07 35.14|St. Louis -90.18 38.63|St. Paul -93.09 44.94|Dubuque -90.65 42.5|Omaha -95.92 41.26|Kansas City -94.5 39.13|Bismarck -100.82 46.81|Pittsburgh -80.02 40.44|Cincinnati -84.51 39.09|Louisville -85.76 38.26|Nashville -86.77 36.17|Chattanooga -85.31 35.06|Tulsa -96 36.14|Little Rock -92.27 34.75|Albuquerque -106.68 35.09|El Paso -106.5 31.75|Laredo -99.51 27.5|Detroit -83.05 42.32|Niagara Falls -79.07 43.08|Philadelphia -75.14 39.94 = Woodbury Creek|Washington, D.C. -77.04 38.87|Harrisburg -76.89 40.26|Albany -73.75 42.65|Fargo -96.78 46.88 = City of Fargo|the Grand Canyon -112.1 36.1 = -113.9 36.1|Hoover Dam -114.74 36.02|the Columbia River Gorge -121.5 45.7 = -122.25 45.56|Grand Coulee Dam -118.98 47.96|Denver -105.01 39.75|Sacramento -121.51 38.58|Winnipeg -97.13 49.95|Montreal -73.55 45.5|Ottawa -75.7 45.43|Edmonton -113.49 53.53|Saskatoon -106.67 52.13|Quebec City -71.2 46.81|Fort McMurray -111.38 56.73`;
 const everything = Array.from({ length: N }, (_, h) => h);
 for (const row of PLACES.split('|')) {
   const [, name, x, y, , qx, qy, unit] = row.match(/^(.+?) (-?[\d.]+) (-?[\d.]+)( = (?:(-?[\d.]+) (-?[\d.]+)|(.+)))?$/), p = [+x, +y], q = qx ? [+qx, +qy] : p;
@@ -79,11 +79,11 @@ for (const yes of area.keys()) {
 const GROUPS = [
   ['Missouri', 3, (s, t) => s === 'Mississippi River' && t === 'Missouri River'], ['Ohio', 3, (s, t) => s === 'Mississippi River' && t === 'Ohio River'], ['Upper Mississippi', 2, (s, t) => s === 'Mississippi River' && !/^(Missouri|Ohio|Lower|Red|Arkansas)/.test(t)],
   ['Southern Plains', 2, (s, t) => s === 'Mississippi River' && /^(Red|Arkansas)/.test(t)], ['Great Lakes', 4, (s) => /^Great Lakes/.test(s)], ['Colorado', 3, (s) => s === 'Colorado River'], ['Columbia', 3, (s) => s === 'Columbia River'], ['Rio Grande', 2, (s) => s === 'Rio Grande'],
-  ['Hudson Bay', 2, (s) => /^Lake Winnipeg/.test(s)], ['No outlet', 4, (s, t, dry) => dry], ['Texas', 1, (s) => /^(Trinity|Brazos|Colorado River \(Texas)/.test(s)], ['Mid-Atlantic', 2, (s) => /^(Chesapeake|Hudson River)/.test(s)], ['Southeast', 2, (s) => /^(Carolina|Georgia|Albemarle|Apalachicola|Mobile)/.test(s)],
+  ['Hudson Bay', 4, (s) => /^(Lake Winnipeg|Churchill River$|Hudson Bay Low)/.test(s)], ['Arctic', 2, (s) => s === 'Mackenzie River'], ['Fraser', 1, (s) => s === 'Fraser River'], ['No outlet', 4, (s, t, dry) => dry], ['Texas', 1, (s) => /^(Trinity|Brazos|Colorado River \(Texas)/.test(s)], ['Mid-Atlantic', 2, (s) => /^(Chesapeake|Hudson River)/.test(s)], ['Southeast', 2, (s) => /^(Carolina|Georgia|Albemarle|Apalachicola|Mobile)/.test(s)],
 ];
 const lists = new Map(GROUPS.map((g) => [g[0], []]));
 for (const t of atlas.towns) {
-  if (t.pop < 25000 || /^(AK|HI|PR|VI|GU|AS|MP|FL)$/.test(t.state) || t.name === 'Essex' || judge.pocket(t.h)) continue;
+  if (t.pop < (PROVINCES.includes(t.state) ? 18000 : 25000) || /^(AK|HI|PR|VI|GU|AS|MP|FL)$/.test(t.state) || t.name === 'Essex' || judge.pocket(t.h)) continue;
   const sys = judge.system(t.h); if (sys !== atlas.name(atlas.ancestor({ L: 8, i: t.h }, 2))) continue; // filed under one basin, drains to another
   const j = judge.journey(t.h, t.pt); if (!j.dry && Math.min(...j.shore.map((p) => distance(t.pt, p))) < 240) continue;
   const g = GROUPS.find((x) => x[2](sys, atlas.name(atlas.ancestor({ L: 8, i: t.h }, 3)), j.dry)), list = g && lists.get(g[0]); if (!list || list.length >= 24) continue;

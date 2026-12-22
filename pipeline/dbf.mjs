@@ -13,7 +13,7 @@ export function readDbf(path) {
   const rows = new Array(count);
   for (let i = 0; i < count; i++) {
     const at = headerLen + i * recLen, row = {};
-    for (const [name, s, e] of fields) row[name] = b.toString('utf8', at + s, at + e).trim();
+    for (const [name, s, e] of fields) row[name] = b.toString('utf8', at + s, at + e).replace(/\0+/g, '').trim();
     rows[i] = row;
   }
   return rows;

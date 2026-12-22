@@ -8,9 +8,11 @@
 import { VectorTile } from '@mapbox/vector-tile';
 import { addProtocol } from 'maplibre-gl';
 import { PbfReader } from 'pbf';
-import { FetchSource, PMTiles, Protocol, type RangeResponse } from 'pmtiles';
+import { FetchSource, PMTiles, type RangeResponse } from 'pmtiles';
 
-const TRIES = 4, KEEP = 500;
+const TRIES = 4, KEEP = 500, LAST = 9;
+/** Each set of tiles comes in two files, because hosts such as GitHub refuse anything over 100 MB: zooms 0-8, and zoom 9. */
+const part = (url: string, z: number) => url.replace(/\.pmtiles$/, z >= LAST ? '-near.pmtiles' : '-far.pmtiles');
 
 class SteadySource extends FetchSource {
   async getBytes(offset: number, length: number, signal?: AbortSignal, etag?: string): Promise<RangeResponse> {
@@ -27,19 +29,18 @@ interface Shared { tile: Promise<ArrayBuffer | undefined>; stop: AbortController
 const files = new Map<string, PMTiles>(), shared = new Map<string, Shared>();
 const cancelled = () => new DOMException('Tile no longer needed', 'AbortError');
 
-const protocol = new Protocol();
-const open = (url: string) => { let f = files.get(url); if (!f) { f = new PMTiles(new SteadySource(url)); files.set(url, f); protocol.add(f); } return f; };
+const open = (url: string) => { let f = files.get(url); if (!f) { f = new PMTiles(new SteadySource(url)); files.set(url, f); } return f; };
 
 export function registerTiles() {
   addProtocol('pmtiles', async (request, abort) => {
-    const [, url, z, x, y] = request.url.match(/^pmtiles:\/\/(.+?)(?:\/(\d+)\/(\d+)\/(\d+))?$/)!, file = open(url);
-    if (z === undefined) return protocol.tile(request, abort);
+    const [, url, z, x, y] = request.url.match(/^pmtiles:\/\/(.+?)(?:\/(\d+)\/(\d+)\/(\d+))?$/)!, file = open(part(url, +(z ?? 0)));
+    if (z === undefined) return { data: { tilejson: '3.0.0', tiles: [`${request.url}/{z}/{x}/{y}`], minzoom: 0, maxzoom: LAST, bounds: [-180, -15, 180, 84] } };
     const key = request.url; let s = shared.get(key);
     if (!s) {
       const stop = new AbortController();
       const made: Shared = { stop, waiting: 0, done: false, tile: file.getZxy(+z, +x, +y, stop.signal).then((r) => { made.done = true; return r?.data; }, (e) => {
         if (shared.get(key) === made) shared.delete(key);
-        if (!stop.signal.aborted && files.get(url) === file) files.delete(url); // pmtiles remembers failed lookups, so begin again with a clean one
+        if (!stop.signal.aborted && files.get(part(url, +z)) === file) files.delete(part(url, +z)); // pmtiles remembers failed lookups, so begin again with a clean one
         throw e;
       }) };
       s = made;
@@ -62,8 +63,8 @@ export function registerTiles() {
  * because the shapes on screen are simplified and could put a point on the wrong side of a divide.
  */
 export async function unitAt(url: string, [lng, lat]: [number, number]): Promise<number> {
-  const n = 512, s = Math.sin((lat * Math.PI) / 180), fx = ((lng + 180) / 360) * n, fy = (0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * n;
-  const got = await open(url).getZxy(9, Math.floor(fx), Math.floor(fy)).catch((e) => { files.delete(url); throw e; }); if (!got) return -1;
+  const n = 2 ** LAST, s = Math.sin((lat * Math.PI) / 180), fx = ((lng + 180) / 360) * n, fy = (0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * n;
+  const near = part(url, LAST), got = await open(near).getZxy(LAST, Math.floor(fx), Math.floor(fy)).catch((e) => { files.delete(near); throw e; }); if (!got) return -1;
   const layer = new VectorTile(new PbfReader(new Uint8Array(got.data))).layers.u8; if (!layer) return -1;
   const x = (fx % 1) * layer.extent, y = (fy % 1) * layer.extent;
   for (let k = 0; k < layer.length; k++) {

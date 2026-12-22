@@ -1,5 +1,5 @@
 import './style.css';
-import { Atlas, LEVELS, DEEPEST, CLOSED, CANADA, comparison, esc, loadJson, miles, same, sqmi, stateName, type Labels, type Ref } from './data';
+import { Atlas, LEVELS, DEEPEST, CLOSED, comparison, esc, loadJson, miles, same, sqmi, stateName, type Labels, type Ref } from './data';
 import { Flow, distance, type Pt } from './flow';
 import { Atlasmap, FIRST_ZOOM } from './map';
 import { Search, type Hit } from './search';
@@ -9,7 +9,9 @@ import { colorOf } from './palette';
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const plural = (n: number, L: number) => `${n.toLocaleString('en-US')} ${(n === 1 ? LEVELS[L]!.one : LEVELS[L]!.many).toLowerCase()}`;
 const small = matchMedia('(max-width: 760px)');
-const LOWER48: [number, number, number, number] = [-125, 24.2, -66.6, 49.6];
+/** The first view: the lower 48 and most of the Canadian provinces. The far north and Alaska are a short drag away. */
+const EVERYTHING: [number, number, number, number] = [-131, 25, -57, 59];
+const TITLE = 'Watersheds of the U.S. and Canada';
 /** Zoom at which each level takes over when detail follows zoom. */
 const STEPS = [0, 0, 2.5, 4.35, 5.2, 6, 6.9, 8.1, 9.7];
 
@@ -17,7 +19,7 @@ const icon = { drop: '<svg viewBox="0 0 20 20"><path d="M10 2s-6 7-6 11a6 6 0 0 
 
 const atlas = await Atlas.open();
 const padding = () => (small.matches ? { top: 40, right: 60, bottom: 160, left: 24 } : { top: 48, right: 84, bottom: 48, left: 372 + 48 });
-const map = new Atlasmap($('map'), LOWER48, padding());
+const map = new Atlasmap($('map'), EVERYTHING, padding());
 const search = new Search(atlas);
 let flow: Promise<Flow> | null = null;
 const getFlow = () => (flow ??= Flow.open());
@@ -52,11 +54,11 @@ function select(r: Ref | null, opts: { fly?: boolean; push?: boolean } = {}) {
   if (r && state.pin !== null && state.pin <= r.L) { state.pin = null; ($('auto') as HTMLInputElement).checked = true; }
   if (opts.fly !== false) { if (r) map.fit(atlas.box(r), padding()); else home(); }
   if (opts.push !== false) { const url = r ? `#${atlas.slug(r)}` : location.pathname + location.search; if ((r ? `#${atlas.slug(r)}` : '') !== location.hash) history.pushState(null, '', url); }
-  document.title = r ? `${atlas.name(r)} | Watersheds of the United States` : 'Watersheds of the United States';
+  document.title = r ? `${atlas.name(r)} | ${TITLE}` : TITLE;
   $('grip-label').textContent = r ? atlas.name(r) : 'Watersheds';
   refreshLevel(); drawRungs(); drawDetail(); $('scroll').scrollTop = 0;
 }
-function home() { map.fit(LOWER48, padding()); }
+function home() { map.fit(EVERYTHING, padding()); }
 function goUp() { if (!state.sel) return; const w = atlas.widest(state.sel); select(atlas.parent(w)); }
 function fromHash() {
   const s = decodeURIComponent(location.hash.slice(1));
@@ -82,7 +84,7 @@ function drawRungs() {
   const at = state.sel ?? state.hover, box = $('rungs');
   box.innerHTML = LEVELS.slice(1).map((lv, k) => {
     const L = k + 1, r = at && at.L >= L ? atlas.ancestor(at, L) : null, n = at && !r ? atlas.inside(at, L) : null;
-    const text = r ? esc(atlas.name(r)) : at ? (n === null ? lv!.many : `${n.toLocaleString('en-US')} inside`) : `${atlas.count(L).toLocaleString('en-US')} across the U.S.`;
+    const text = r ? esc(atlas.name(r)) : at ? (n === null ? lv!.many : `${n.toLocaleString('en-US')} inside`) : `${atlas.count(L).toLocaleString('en-US')} in all`;
     const c = r ? colorOf(L, atlas.shade(r)) : '';
     return `<button type="button" class="rung${r ? '' : ' blank'}" data-level="${L}" aria-pressed="${state.level === L}" title="${lv!.many}: ${lv!.hint}"${c ? ` style="--c:${c};--edge:transparent"` : ''}><i></i><b>${text}</b><small>${r ? lv!.one : lv!.many}</small></button>`;
   }).join('');
@@ -91,14 +93,14 @@ function drawRungs() {
 // ------------------------------------------------------------ panel: details
 function ending(end: number, last: number) {
   const ocean = atlas.has(8) ? atlas.ocean(last) : 'the sea';
-  return end === CLOSED ? 'a closed basin, where it evaporates or soaks into the ground' : end === CANADA ? `Canada, and then ${/^Atlantic/.test(ocean) ? 'the Atlantic Ocean' : `the ${ocean}`}`.replace('the Hudson', 'Hudson') : `the ${ocean}`.replace('the Hudson', 'Hudson').replace('the No outlet to the sea', 'a closed basin');
+  return end === CLOSED ? 'a closed basin, where it evaporates or soaks into the ground' : ocean === 'Hudson Bay' ? ocean : `the ${ocean}`.replace('the No outlet to the sea', 'a closed basin');
 }
 function drawDetail() {
   const el = $('detail'), r = state.sel;
   if (!r) {
-    const names = ['Mississippi River', 'Great Lakes and St. Lawrence River', 'Colorado River', 'Chesapeake Bay', 'Great Basin'];
+    const names = ['Mississippi River', 'Mackenzie River', 'Great Lakes and St. Lawrence River', 'Lake Winnipeg and Nelson River', 'Colorado River', 'Great Basin'];
     el.innerHTML = `<h2>Every place drains somewhere</h2>
-      <p>A watershed is all the land that sends its rain to the same river, lake or sea. Small ones sit inside bigger ones, so any spot in the country belongs to eight at once.</p>
+      <p>A watershed is all the land that sends its rain to the same river, lake or sea. Small ones sit inside bigger ones, so any spot on the map belongs to eight at once.</p>
       <p>Point at the map to read them in the list above. Click one to go inside it.</p>
       <h3>Good places to start</h3>
       <ul class="parts">${names.map((n) => { const i = atlas.names(2).indexOf(n), x = { L: 2, i }; return i < 0 ? '' : part(x); }).join('')}</ul>
@@ -107,11 +109,11 @@ function drawDetail() {
   }
   const parent = atlas.widest(r).L > 1 ? atlas.parent(atlas.widest(r)) : null, note = atlas.note(r), km2 = atlas.km2(r), up = atlas.upstreamKm2(r), like = comparison(km2), st = atlas.states(r).map(stateName), next = atlas.next(r);
   const place = state.spot?.name && fine && same(atlas.ancestor({ L: 8, i: state.spot.h }, r.L), r) ? state.spot.name : '';
-  const L = atlas.splits(r), kids = atlas.has(L) && r.L < DEEPEST ? atlas.range(r, L) : null, code = atlas.code(r);
+  const L = atlas.splits(r), kids = atlas.has(L) && r.L < DEEPEST ? atlas.range(r, L) : null, code = atlas.officialCode(r);
   const list = kids ? Array.from({ length: kids[1] - kids[0] }, (_, k) => ({ L, i: kids[0] + k })).sort((a, b) => atlas.km2(b) - atlas.km2(a)) : [];
   const ocean = atlas.has(8) ? atlas.ocean(atlas.outlet(r)) : atlas.name(atlas.ancestor(r, 1)), sea = /^No outlet/.test(ocean) ? 'The sea' : esc(ocean);
-  const flows = r.L === 1 ? '' : atlas.into(r) ? esc(atlas.into(r)) : next >= 0 ? `<button type="button" class="link" data-ref="${r.L}-${next}">${esc(atlas.name({ L: r.L, i: next }))}</button>` : next === CLOSED ? 'Nowhere. The water stays here.' : next === CANADA ? 'Canada' : next === -4 ? 'Mexico' : sea;
-  el.innerHTML = `${parent ? `<button type="button" class="up" data-ref="${parent.L}-${parent.i}">${icon.back}${esc(atlas.name(parent))}</button>` : `<button type="button" class="up" data-act="clear">${icon.back}Whole country</button>`}
+  const flows = r.L === 1 ? '' : atlas.into(r) ? esc(atlas.into(r)) : next >= 0 ? `<button type="button" class="link" data-ref="${r.L}-${next}">${esc(atlas.name({ L: r.L, i: next }))}</button>` : next === CLOSED ? 'Nowhere. The water stays here.' : next === -4 ? 'Mexico' : sea;
+  el.innerHTML = `${parent ? `<button type="button" class="up" data-ref="${parent.L}-${parent.i}">${icon.back}${esc(atlas.name(parent))}</button>` : `<button type="button" class="up" data-act="clear">${icon.back}Whole map</button>`}
     <p class="kind">${LEVELS[atlas.widest(r).L]!.one}${place ? ` containing ${esc(place)}` : ''}</p><h2>${esc(atlas.name(r))}</h2>
     ${note ? `<p>${esc(note)}</p>` : ''}
     <dl class="facts">
@@ -119,7 +121,7 @@ function drawDetail() {
       ${r.L > 1 && up > km2 * 1.15 ? `<div><dt>Drains</dt><dd>${sqmi(up)}<small>counting everything upstream</small></dd></div>` : ''}
       ${flows ? `<div><dt>Flows into</dt><dd>${flows}</dd></div>` : ''}
       ${st.length ? `<div><dt>Covers</dt><dd>${esc(st.length > 8 ? `${st.slice(0, 7).join(', ')} and ${st.length - 7} more` : st.join(', '))}</dd></div>` : ''}
-      ${code ? `<div><dt>USGS code</dt><dd>${code}</dd></div>` : ''}
+      ${code ? `<div><dt>${code.by}</dt><dd>${code.code}</dd></div>` : ''}
     </dl>
     ${r.L > 1 ? `<div class="acts"><button type="button" class="act main" data-act="trace">${icon.drop}Follow the water downstream</button>
       ${up > km2 * 1.15 ? `<button type="button" class="act" data-act="upstream">${icon.up}Show everything upstream</button>` : ''}</div>` : ''}
@@ -175,7 +177,7 @@ function nearestUnit(sub: number, pt: Pt) {
 }
 
 // ------------------------------------------------------------ the game
-const game = new Game($('game'), { atlas, map, flow: getFlow, ready: () => fineReady, toast, small, frame: LOWER48, flat: () => { const b = document.querySelector('[data-do=tilt]')!; if (map.tilted) { b.setAttribute('aria-pressed', 'false'); map.tilt(false); } }, closed: () => {
+const game = new Game($('game'), { atlas, map, flow: getFlow, ready: () => fineReady, toast, small, frame: [-125, 24.2, -66.6, 49.6], flat: () => { const b = document.querySelector('[data-do=tilt]')!; if (map.tilted) { b.setAttribute('aria-pressed', 'false'); map.tilt(false); } }, closed: () => {
   shownOnce = false; refreshLevel(); drawRungs(); drawDetail(); home(); if (/^#play/.test(location.hash)) history.pushState(null, '', location.pathname + location.search);
 } });
 function openGame(code = '') {

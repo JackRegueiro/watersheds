@@ -72,7 +72,7 @@ function style(): StyleSpecification {
   const layers: LayerSpecification[] = [
     { id: 'sea', type: 'background', paint: { 'background-color': SEA } },
     { id: 'land', type: 'fill', source: 'land', paint: { 'fill-color': LAND, 'fill-antialias': false } },
-    { id: 'usa', type: 'fill', source: 'usa', paint: { 'fill-color': PAPER, 'fill-antialias': false } },
+    ...['usa', 'canada'].map((id): LayerSpecification => ({ id, type: 'fill', source: id, paint: { 'fill-color': PAPER, 'fill-antialias': false } })),
     ...LEVELS.map((L): LayerSpecification => ({
       id: `u${L}`, type: 'fill', source: 'areas', 'source-layer': `u${L}`, minzoom: FIRST_ZOOM[L],
       paint: { 'fill-color': tint(L), 'fill-opacity': 0, 'fill-opacity-transition': FADE, 'fill-antialias': false },
@@ -137,10 +137,10 @@ function style(): StyleSpecification {
   return {
     version: 8, projection: { type: 'globe' },
     sources: {
-      areas: { ...areas, attribution: '<a href="https://www.usgs.gov/national-hydrography/watershed-boundary-dataset">USGS Watershed Boundary Dataset</a>' },
-      focus: areas, lines: { ...lines, attribution: '<a href="https://github.com/internetofwater/ref_rivers">Geoconnex reference rivers</a>' }, names: lines,
+      areas: { ...areas, attribution: '<a href="https://www.usgs.gov/national-hydrography/watershed-boundary-dataset">USGS</a> · <a href="https://www.hydrosheds.org">HydroSHEDS</a> · Natural Resources Canada' },
+      focus: areas, lines: { ...lines, attribution: '<a href="https://github.com/internetofwater/ref_rivers">Geoconnex</a>' }, names: lines,
       dem: { type: 'raster-dem', tiles: ['https://tiles.mapterhorn.com/{z}/{x}/{y}.webp'], tileSize: 512, maxzoom: 12, encoding: 'terrarium', attribution: '<a href="https://mapterhorn.com/attribution">© Mapterhorn</a>' },
-      land: empty, usa: empty, lakes: empty, states: empty, nations: empty,
+      land: empty, usa: empty, canada: empty, lakes: empty, states: empty, nations: empty,
       rivers: empty, broad: empty, 'state-points': empty, waters: empty,
       towns: { ...empty, attribution: '<a href="https://www.geonames.org">GeoNames</a> · Natural Earth · U.S. Census Bureau' },
       path: { ...empty, lineMetrics: true }, play: empty,
@@ -166,7 +166,7 @@ export class Atlasmap {
   private drop?: Marker; private frame = 0;
   private terrain = false;
   /** Requested straight away, so they arrive while the map is starting. */
-  private base = Object.entries({ land: 'land', usa: 'usa', lakes: 'lakes', states: 'stateLines', nations: 'nations' }).map(([id, file]) => [id, loadJson<GeoJSON>(`${file}.json`)] as const);
+  private base = Object.entries({ land: 'land', usa: 'usa', canada: 'provinces', lakes: 'lakes', states: 'stateLines', nations: 'nations' }).map(([id, file]) => [id, loadJson<GeoJSON>(`${file}.json`)] as const);
 
   constructor(container: HTMLElement, bounds: LngLatBoundsLike, padding: PaddingOptions) {
     this.gl = new GlMap({ container, style: style(), bounds, fitBoundsOptions: { padding }, minZoom: 1.2, maxZoom: 13.5, maxPitch: 70, attributionControl: false, fadeDuration: 180, hash: false });

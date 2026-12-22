@@ -1,6 +1,6 @@
 /**
  * Prepares the river network: tapered lines for drawing, and a connected version for tracing water downstream.
- *   node pipeline/rivers.mjs <mainstems.gpkg> <work-dir> <public-data-dir>
+ *   node pipeline/rivers.mjs <mainstems.gpkg> <work-dir> <public-data-dir> [canada.rivers.json]
  */
 import fs from 'node:fs';
 import zlib from 'node:zlib';
@@ -8,7 +8,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { STRIDE, loadNet, typed } from './mesh.mjs';
 import { importance, workspace } from './simplify.mjs';
 
-const [gpkg, work, out] = process.argv.slice(2), Q = 1e4, t0 = Date.now();
+const [gpkg, work, out, canada] = process.argv.slice(2), Q = 1e4, t0 = Date.now();
 const log = (...a) => console.log(((Date.now() - t0) / 1000).toFixed(1).padStart(5) + 's', ...a);
 const db = new DatabaseSync(gpkg, { readOnly: true });
 const rows = db.prepare('select id, name_at_outlet name, downstream_mainstem_id down, lengthkm km, outlet_drainagearea_sqkm area, geom from mainstems where superseded = 0').all();
@@ -20,7 +20,7 @@ const parse = (u8) => { // GeoPackage header, then WKB (Multi)LineString
   if (b.readUInt32LE(o + 1) % 1000 === 5) { const n = b.readUInt32LE(o + 5); o += 9; for (let i = 0; i < n; i++) line(); } else line();
   return pts;
 };
-let W = workspace(1 << 16);
+const rowIds = new Set(rows.map((r) => r.id)); let W = workspace(1 << 16);
 const R = rows.map((r) => {
   const p = parse(r.geom), n = p.length / 2; if (n > W.xs.length) W = workspace(n * 2);
   for (let i = 0; i < n; i++) { W.xs[i] = p[i * 2]; W.ys[i] = p[i * 2 + 1]; }
@@ -28,6 +28,28 @@ const R = rows.map((r) => {
   for (let i = 0; i < n; i++) if (v[i] >= 40) { x.push(p[i * 2]); y.push(p[i * 2 + 1]); imp.push(Math.min(v[i], 1e7)); }
   return { id: r.id, name: r.name || '', down: r.down?.split('/').pop() ?? '', km: r.km, area: r.area, x, y, imp };
 });
+// ---- Canada's rivers, joined to the U.S. ones where they cross the border
+if (canada) {
+  const list = JSON.parse(fs.readFileSync(canada)), home = R.length; let cross = 0;
+  // A river that changes name becomes several, end to end, so each stretch keeps its own.
+  const near = (v, [x, y]) => { let b = 0, d = Infinity; const k = Math.cos((y / Q - 90) * Math.PI / 180); v.p.forEach((q, i) => { const e = ((q[0] - x) * k) ** 2 + (q[1] - y) ** 2; if (e < d) { d = e; b = i; } }); return b; };
+  const part = (v, i) => { const k = v.runs.findIndex((u) => i <= u[2]); return k < 0 ? v.runs.length - 1 : k; };
+  for (const v of list) {
+    if (v.p.length < 2) continue; const up = []; for (const [, a, n] of v.cells) for (let i = up.length ? 1 : 0; i < n; i++) up.push(a);
+    v.runs.forEach(([name, from, to], j) => {
+      const p = v.p.slice(from, to + 1), n = p.length, last = j === v.runs.length - 1; if (n > W.xs.length) W = workspace(n * 2); p.forEach(([x, y], i) => { W.xs[i] = x; W.ys[i] = y; });
+      const s = importance(W.xs, W.ys, n, W), x = [], y = [], imp = []; p.forEach((q, i) => { if (s[i] >= 120) { x.push(q[0]); y.push(q[1]); imp.push(Math.min(s[i], 1e7)); } });
+      let km = 0; for (let i = 1; i < x.length; i++) km += Math.hypot((x[i] - x[i - 1]) * Math.cos((y[i] / Q - 90) * Math.PI / 180), y[i] - y[i - 1]) * 0.01113;
+      const t = last && v.to >= 0 ? list[v.to] : null;
+      R.push({ id: `ca${v.id}.${j}`, name, down: !last ? `ca${v.id}.${j + 1}` : t ? `ca${t.id}.${part(t, near(t, v.p.at(-1)))}` : '', km, area: last ? v.area : up[Math.min(to, up.length - 1)] ?? v.area, x, y, imp, out: last && v.out });
+    });
+  }
+  const cells = new Map(), C = 400, put = (r, i) => r.x.forEach((x, k) => { const c = Math.floor(x / C) * 40000 + Math.floor(r.y[k] / C); (cells.get(c) ?? cells.set(c, []).get(c)).push([x, r.y[k], i]); });
+  R.forEach((r, i) => { if (Math.max(...r.y.slice(-1), r.y[0]) > 1310000) put(r, i); });
+  const meet = (r, i, abroad) => { const x = r.x.at(-1), y = r.y.at(-1), k = Math.cos((y / Q - 90) * Math.PI / 180); let best = -1, d = 3.5; for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const p of cells.get((Math.floor(x / C) + a) * 40000 + Math.floor(y / C) + b) ?? []) { if ((p[2] >= home) !== abroad || p[2] === i || R[p[2]].area < r.area * 0.6) continue; const e = Math.hypot((p[0] - x) * k, p[1] - y) * 0.01113; if (e < d) { d = e; best = p[2]; } } return best; };
+  R.forEach((r, i) => { if (i < home ? r.y.at(-1) > 1360000 && !rowIds.has(r.down) : r.out) { const j = meet(r, i, i < home); if (j >= 0) { r.down = R[j].id; cross++; } } });
+  log(`${list.length} Canadian rivers added, ${cross} rivers joined across the border`);
+}
 const index = new Map(R.map((r, i) => [r.id, i])), kids = R.map(() => []);
 const near = (r, x, y) => { let b = 0, d = Infinity; const k = Math.cos((y / Q - 90) * Math.PI / 180); for (let i = 0; i < r.x.length; i++) { const e = ((r.x[i] - x) * k) ** 2 + (r.y[i] - y) ** 2; if (e < d) { d = e; b = i; } } return [b, Math.sqrt(d) * 11.132]; };
 let gaps = 0;

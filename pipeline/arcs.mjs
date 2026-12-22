@@ -4,7 +4,7 @@
  * Each border between two watersheds is stored once and simplified once, so neighbours always
  * meet exactly and every coarser level can be assembled from the same lines.
  *
- *   node pipeline/arcs.mjs <wbd-dir> <work-dir>
+ *   node pipeline/arcs.mjs <wbd-dir> <work-dir> [regions]
  *
  * Phases:  scan  (per region)  read + quantise polygons, find junctions inside the region
  *          seams (national)    find junctions along borders shared between regions
@@ -180,7 +180,7 @@ if (!isMainThread) {
 } else {
   const [wbd, work] = process.argv.slice(2);
   fs.mkdirSync(work, { recursive: true });
-  const regions = (process.argv[4]?.split(',') ?? fs.readdirSync(wbd).filter((d) => /^\d\d$/.test(d)))
+  const regions = (process.argv[4]?.split(',') ?? fs.readdirSync(wbd).filter((d) => /^\d\d$/.test(d) && fs.existsSync(`${wbd}/${d}/WBDHU12.shp`)))
     .sort((a, b) => fs.statSync(`${wbd}/${b}/WBDHU12.shp`).size - fs.statSync(`${wbd}/${a}/WBDHU12.shp`).size);
   const run = (fn, ...args) => new Promise((ok, no) => {
     const w = new Worker(new URL(import.meta.url), { workerData: { fn, args }, resourceLimits: { maxOldGenerationSizeMb: 8192 } });

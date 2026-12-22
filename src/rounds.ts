@@ -9,14 +9,15 @@ export type Level = 'easy' | 'normal' | 'hard';
 export const PERFECT = 1000, ROUNDS = 5;
 
 /** A body of water or river to aim for. `unit` is the watershed that stands for it, `L` that watershed's level. */
-export interface Target { id: string; say: string; short: string; L: number; unit: string; but?: string; hint?: string }
+export interface Target { id: string; say: string; short: string; L: number; unit: string; but?: string[]; hint?: string }
 export const TARGETS: Target[] = [
   { id: 'gulf', say: 'drains to the Gulf of Mexico', short: 'the Gulf of Mexico', L: 1, unit: 'Gulf of Mexico (Gulf of America)' },
   { id: 'atlantic', say: 'drains to the Atlantic Ocean', short: 'the Atlantic Ocean', L: 1, unit: 'Atlantic Ocean', hint: 'The Great Lakes count, because they empty into the Atlantic. The Gulf of Mexico doesn’t.' },
   { id: 'pacific', say: 'drains to the Pacific Ocean', short: 'the Pacific Ocean', L: 1, unit: 'Pacific Ocean' },
-  { id: 'hudson-bay', say: 'drains north to Hudson Bay', short: 'Hudson Bay', L: 1, unit: 'Hudson Bay' },
+  { id: 'hudson-bay', say: 'drains to Hudson Bay', short: 'Hudson Bay', L: 1, unit: 'Hudson Bay' },
+  { id: 'arctic', say: 'drains to the Arctic Ocean', short: 'the Arctic Ocean', L: 1, unit: 'Arctic Ocean' },
   { id: 'closed', say: 'never reaches the sea', short: 'a place with no way out', L: 1, unit: 'No outlet to the sea', hint: 'Its rivers end in salty lakes or dry up in the desert.' },
-  { id: 'lakes', say: 'drains into the Great Lakes', short: 'the Great Lakes', L: 2, unit: 'Great Lakes and St. Lawrence River', but: 'St. Lawrence River' },
+  { id: 'lakes', say: 'drains into the Great Lakes', short: 'the Great Lakes', L: 2, unit: 'Great Lakes and St. Lawrence River', but: ['St. Lawrence River', 'Ottawa River', 'Saguenay River'] },
   { id: 'mississippi', say: 'drains to the Mississippi River', short: 'the Mississippi River', L: 2, unit: 'Mississippi River' },
   { id: 'colorado', say: 'drains to the Colorado River', short: 'the Colorado River', L: 2, unit: 'Colorado River' },
   { id: 'columbia', say: 'drains to the Columbia River', short: 'the Columbia River', L: 2, unit: 'Columbia River' },
@@ -77,7 +78,7 @@ export class Judge {
     const { last, end } = this.bottom(h);
     if (t.id === 'closed') return end === CLOSED;
     if (t.L === 1) return (end === CLOSED ? this.unit(h, 1) /* a pocket counts with the basin around it */ : this.atlas.ocean(last)) === t.unit;
-    if (t.L === 2) return this.system(h) === t.unit && this.unit(h, 3) !== t.but;
+    if (t.L === 2) return this.system(h) === t.unit && !t.but?.includes(this.unit(h, 3));
     for (let c = h; c >= 0; c = this.flow.to[c]) if (this.unit(c, t.L) === t.unit) return true;
     return false;
   }
@@ -105,26 +106,20 @@ export class Judge {
   /** Every line that bounds a target, for drawing. */
   outline(t: Target): Pt[][] { const bit = 1 << TARGETS.indexOf(t); return this.lines!.filter((l) => l.bits & bit).map((l) => { const o: Pt[] = []; for (let i = 0; i < l.p.length; i += 2) o.push([l.p[i] / 1000, l.p[i + 1] / 1000]); return o; }); }
 
-  /** The whole trip. The data stops at the border, so rivers that cross it are carried on to the sea here. */
+  /** The whole trip, carried on to the sea where the last mapped point falls short of it. */
   journey(h: number, start?: Pt): Journey & { shore: Pt[]; dry: boolean } {
     const j = this.flow.trace(h, start, (x) => this.atlas.official({ L: DEEPEST, i: x })), dry = j.end === CLOSED, sys = this.system(h), tail = j.path[j.path.length - 1];
-    const more = dry || !tail ? undefined : BEYOND.find((b) => b.system === sys && (!b.unit || this.unit(j.last, 3) === b.unit));
+    const more = dry || !tail ? undefined : BEYOND.find((b) => b.system === sys);
     if (!more) return { ...j, shore: tail ? [tail] : [], dry };
     let km = 0, at = tail; for (const p of more.path) { km += distance(at, p); at = p; }
-    const legs = j.legs.map((l) => ({ ...l })), last = legs[legs.length - 1]; if (more.name) legs.push({ name: more.name, km }); else if (last) last.km += km;
+    const legs = j.legs.map((l) => ({ ...l })), last = legs[legs.length - 1]; if (more.name && km) legs.push({ name: more.name, km }); else if (last) last.km += km;
     return { ...j, path: [...j.path, ...more.path], km: j.km + km, legs, shore: more.shore ?? [at], dry };
   }
 }
 
-/** Rough courses past the border or the last mapped point. `shore` lists the spots that count as the mouth, for wide estuaries. */
-const WINNIPEG: Pt[] = [[-96.85, 50.45], [-96.75, 51.2], [-97.2, 52], [-98.1, 53], [-97.9, 53.9], [-97.2, 54.9], [-96.1, 55.9], [-94.7, 56.35], [-93.4, 56.75], [-92.5, 57.1]];
-const BEYOND: { system: string; unit?: string; name?: string; path: Pt[]; shore?: Pt[] }[] = [
-  { system: 'Great Lakes and St. Lawrence River', path: [[-73.55, 45.5], [-73.1, 46.05], [-72.5, 46.35], [-71.2, 46.82], [-70.3, 47.5], [-69.5, 48.15], [-68.2, 48.75], [-66.5, 49.3], [-64.5, 49.5]], shore: [[-71.2, 46.82], [-70.3, 47.5], [-69.5, 48.15], [-68.2, 48.75], [-66.5, 49.3], [-65.3, 49.4], [-64.5, 49.5], [-62, 48.5]] },
-  { system: 'Lake Winnipeg and Nelson River', name: 'Nelson River', unit: 'Red River of the North', path: [[-97.13, 49.9], ...WINNIPEG] },
-  { system: 'Lake Winnipeg and Nelson River', name: 'Nelson River', unit: 'Souris River', path: [[-99.9, 49.7], [-98.3, 49.95], [-97.13, 49.9], ...WINNIPEG] },
-  { system: 'Lake Winnipeg and Nelson River', name: 'Nelson River', unit: 'Rainy River and Lake of the Woods', path: [[-94.5, 49.8], [-95.5, 50.2], [-96.3, 50.6], ...WINNIPEG.slice(1)] },
-  { system: 'Lake Winnipeg and Nelson River', name: 'Nelson River', path: [[-111.5, 49.9], [-108, 50.8], [-105.5, 52.6], [-101.5, 53.8], [-99.2, 53.2], ...WINNIPEG.slice(4)] },
-  { system: 'Gulf of Maine Rivers', unit: 'St. John River', path: [[-67.5, 46.1], [-66.65, 45.95], [-66.06, 45.26]] },
+/** What the data leaves out: short last stretches, and `shore`, the spots that count as the mouth of a wide estuary. */
+const BEYOND: { system: string; name?: string; path: Pt[]; shore?: Pt[] }[] = [
+  { system: 'Great Lakes and St. Lawrence River', path: [], shore: [[-71.2, 46.82], [-70.3, 47.5], [-69.5, 48.15], [-68.2, 48.75], [-66.5, 49.3], [-65.3, 49.4], [-64.5, 49.5], [-62, 48.5]] },
   { system: 'Colorado River', path: [[-115.05, 32.2], [-114.8, 31.8]] },
   { system: 'Sacramento-San Joaquin and San Francisco Bay', name: 'San Francisco Bay', path: [[-122.25, 38.05], [-122.42, 37.9], [-122.5, 37.81]] },
 ];

@@ -13,8 +13,8 @@ export const distance = (a: Pt, b: Pt) => { const s = Math.sin(((b[1] - a[1]) * 
  * What people call the river a subwatershed sits on. USGS names a unit on a big river "Side Creek-Big River", so it is the last part.
  * The river table only knows the name at the mouth, which would call the whole Allegheny "Ohio River".
  */
-export const localName = (unit: string) => (unit.split('-').pop() ?? '').replace(/^(Upper|Middle|Lower|Headwaters|Outlet|Mouth of|Frontal) +(?!Fork|Branch|Prong)(?=.* )/i, '').replace(/^((North|South|Middle|Main) )?Channel (?=.* River$)/, '').trim();
-export const FLOWS = /(River|Creek|Bayou|Canal|Wash|Fork|Branch|Channel|Slough|Run|Brook|Rio .+|Rio Grande)$/;
+export const localName = (unit: string) => (unit.split('-').pop() ?? '').replace(/^(Upper|Middle|Lower|Headwaters|Outlet|Mouth of|Frontal) +(?!Fork|Branch|Prong)(?=.* )/i, '').replace(/^((North|South|Middle|Main) )?Channel (?=.* River$)/, '').replace(/^(Lake )?Saint (?=Lawrence|Clair)/, '$1St. ').trim();
+export const FLOWS = /^(Rivière|Ruisseau|Fleuve|Petite rivière|Grande rivière) |(River|Creek|Bayou|Canal|Wash|Fork|Branch|Channel|Slough|Run|Brook|Rio .+|Rio Grande)$/;
 
 interface RiverTable { name: string[]; to: number[]; join: number[]; n: number[]; start: number[] }
 
@@ -44,7 +44,7 @@ export class Flow {
   /** River vertices from one outlet to the next, following confluences; null if the rivers don't connect. */
   private along(from: number, dest: number): { v: number[]; r: number[] } | null {
     let r = this.riverOf(from), i = from; const goal = this.riverOf(dest), v: number[] = [], rs: number[] = [];
-    for (let hops = 0; hops < 8; hops++) {
+    for (let hops = 0; hops < 60; hops++) {
       if (r === goal) { if (dest < i) return null; for (; i <= dest; i++) { v.push(i); rs.push(r); } return { v, r: rs }; }
       for (; i < this.base[r + 1]; i++) { v.push(i); rs.push(r); }
       const next = this.rivers.to[r]; if (next < 0) return null;
@@ -54,7 +54,7 @@ export class Flow {
   }
 
   /** Does river a flow into river b, directly or through others? */
-  private feeds(a: number, b: number) { for (let r = this.rivers.to[a], n = 0; r >= 0 && n < 40; r = this.rivers.to[r], n++) if (r === b) return true; return false; }
+  private feeds(a: number, b: number) { for (let r = this.rivers.to[a], n = 0; r >= 0 && n < 120; r = this.rivers.to[r], n++) if (r === b) return true; return false; }
 
   /** Trace from a HUC12, starting at an exact spot if one is given. nameOf supplies HUC12 names, which say what each stretch is called locally. */
   trace(h: number, start: Pt | undefined, nameOf: (h: number) => string): Journey {
@@ -79,7 +79,7 @@ export class Flow {
     if (this.to[c] !== -1 || on < 0) loose.forEach(([p, at]) => push(p, -1, at));
     if (on >= 0 && this.to[c] === -1) { // run the last river out to its mouth
       let r = this.riverOf(on); for (let v = on + 1; v < this.base[r + 1]; v++) push(this.at(v), r);
-      for (let n = this.rivers.to[r], hops = 0; n >= 0 && hops < 5; hops++) { for (let v = this.base[n] + this.rivers.join[r]; v < this.base[n + 1]; v++) push(this.at(v), n); r = n; n = this.rivers.to[r]; }
+      for (let n = this.rivers.to[r], hops = 0; n >= 0 && hops < 60; hops++) { for (let v = this.base[n] + this.rivers.join[r]; v < this.base[n + 1]; v++) push(this.at(v), n); r = n; n = this.rivers.to[r]; }
     }
 
     const local = stops.map((s) => localName(nameOf(s)));

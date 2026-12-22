@@ -171,12 +171,13 @@ if (!isMainThread) {
   })));
   log(`${tiles.size} tiles; raw MB by layer:`, Object.entries(size).map(([k, v]) => `${k} ${(v / 1e6).toFixed(1)}`).join(', '));
   const gzip = promisify(zlib.gzip);
-  for (const [file, want] of [['areas', (k) => k.startsWith('fill')], ['lines', (k) => !k.startsWith('fill')]]) {
-    const picked = [...tiles].map(([id, l]) => [id, l.filter((t) => want(t[0]))]).filter((t) => t[1].length).sort((a, b) => a[0] - b[0]);
+  // Zooms 0-8 and zoom 9 go in separate files, because static hosts such as GitHub refuse files over 100 MB.
+  for (const [file, want, from, to] of [['areas', true, 0, 8], ['areas', true, 9, 9], ['lines', false, 0, 8], ['lines', false, 9, 9]]) {
+    const first = zxyToTileId(from, 0, 0), last = zxyToTileId(to + 1, 0, 0), picked = [...tiles].filter(([id]) => id >= first && id < last).map(([id, l]) => [id, l.filter((t) => t[0].startsWith('fill') === want)]).filter((t) => t[1].length).sort((a, b) => a[0] - b[0]);
     const done = new Array(picked.length), layers = new Set(); let at = 0;
     await Promise.all(Array.from({ length: 8 }, async () => { while (at < picked.length) { const i = at++, l = picked[i][1].sort((a, b) => (a[0] < b[0] ? -1 : 1)); l.forEach((t) => layers.add(t[0].replace('fill', 'u').replace('name', 'n'))); done[i] = await gzip(Buffer.concat(l.map((t) => t[1])), { level: 9 }); } }));
-    const path = `${dir}/${file}.pmtiles`;
-    await writePmtiles(path, picked.map((t) => t[0]), done, { minZoom: 0, maxZoom: MAXZ, bounds: [-180, -15, 180, 75], center: [-98, 39, 3], metadata: { name: `US watersheds: ${file}`, attribution: 'USGS Watershed Boundary Dataset', vector_layers: [...layers].sort().map((id) => ({ id, fields: {} })) } });
+    const path = `${dir}/${file}-${from ? 'near' : 'far'}.pmtiles`;
+    await writePmtiles(path, picked.map((t) => t[0]), done, { minZoom: from, maxZoom: to, bounds: [-180, -15, 180, 84], center: [-98, 45, 3], metadata: { name: `Watersheds: ${file}`, attribution: 'USGS Watershed Boundary Dataset, HydroBASINS', vector_layers: [...layers].sort().map((id) => ({ id, fields: {} })) } });
     log(`${path}: ${(fs.statSync(path).size / 1e6).toFixed(1)} MB; largest tile ${(Math.max(...done.map((d) => d.length)) / 1e3).toFixed(0)} kB`);
   }
 }

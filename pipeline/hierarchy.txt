@@ -4,6 +4,9 @@
 # that make up a unit; a line that ends the tree early stands for itself at every level below.
 # Text after "|" is the description shown in the app.
 #
+# Codes starting with 30 are Canadian: 30, then the government's drainage area with letters as numbers
+# (05B, the Bow, is 300502). pipeline/canada.mjs makes them.
+#
 # USGS's own top level (HUC2) is partly administrative - it lists the Tennessee separately from the
 # Ohio, for example - so these groups follow where the water actually goes instead.
 
@@ -32,12 +35,20 @@ Atlantic Ocean | Everything east of the Appalachian crest, plus the Great Lakes,
       Oswego and Black Rivers = 0414
       Northern shore and Niagara = 0427
       Lake America (Lake Ontario) open water = 0428
-    St. Lawrence River | Carries the outflow of all five Great Lakes to the Gulf of St. Lawrence.
+    Ottawa River | The largest tributary of the St. Lawrence. It forms much of the border between Ontario and Quebec.
+      Upper Ottawa River = 300210
+      Central Ottawa River = 300211
+      Lower Ottawa River = 300212
+    Saguenay River = 300218 | Drains Lac Saint-Jean through a deep fjord to the St. Lawrence estuary.
+    St. Lawrence River | Carries the outflow of all five Great Lakes past Montreal and Quebec City to the Gulf of St. Lawrence.
       Upper St. Lawrence River = 0429
-      Lake Champlain and Middle St. Lawrence = 0430
-      Lower St. Lawrence River = 0431
+      Lake Champlain and Middle St. Lawrence = 0430 300215
+      Saint-Maurice River = 300214
+      Lower St. Lawrence River = 0431 300216 300217
+      St. Lawrence River and Estuary = 300231
+      Quebec North Shore = 300219 300220 300221
   Gulf of Maine Rivers | Rivers of Maine, New Hampshire and northeastern Massachusetts that run to the Gulf of Maine and the Bay of Fundy.
-    St. John River = 0101 | Forms part of the border between Maine and New Brunswick before crossing into Canada.
+    St. John River = 0101 300101 | Forms part of the border between Maine and New Brunswick before crossing into Canada.
     Penobscot River = 0102
     Kennebec and Androscoggin Rivers | The two rivers meet in Merrymeeting Bay, just above the sea.
       Kennebec River = 0103
@@ -46,6 +57,21 @@ Atlantic Ocean | Everything east of the Appalachian crest, plus the Great Lakes,
     Merrimack and Saco Rivers
       Saco River and Casco Bay = 0106
       Merrimack River = 0107
+  Maritime Provinces | Short rivers to the Gulf of St. Lawrence, the Bay of Fundy and the open Atlantic.
+    Restigouche, Miramichi and Petitcodiac Rivers = 300102
+    Prince Edward Island = 300103
+    Nova Scotia, Fundy and Gulf shores = 300104
+    Nova Scotia, Atlantic shore = 300105
+    Cape Breton Island = 300106
+  Newfoundland | Hundreds of short, fast rivers running off an island of rock, bog and lakes.
+    Northern Newfoundland = 300225
+    Southern Newfoundland = 300226
+  Labrador and the Lower North Shore | Rivers falling off the Canadian Shield to the Labrador Sea and the Gulf of St. Lawrence.
+    Churchill River (Labrador) = 300315 | Labrador's longest river, dammed at Churchill Falls.
+    Northern Labrador = 300314
+    Central Labrador = 300316
+    Southern Labrador = 300317
+    Lower North Shore = 300222 300223 300224
   Connecticut River = 0108 | New England's longest river, running from the Canadian border to Long Island Sound.
   Southern New England and Long Island | Short rivers and bays from Cape Cod to New York City.
     Massachusetts and Rhode Island Coast = 0109
@@ -212,6 +238,17 @@ Pacific Ocean | Everything west of the Continental Divide that reaches the sea, 
       Deschutes and John Day Rivers = 1707
       Lower Columbia River = 1708
       Willamette River = 1709
+  Fraser River | British Columbia's longest river, and one of the world's great salmon rivers. It reaches the sea at Vancouver.
+    Upper Fraser River = 300811
+    Nechako River = 300810
+    Thompson River = 300812
+    Lower Fraser River = 300813
+  British Columbia Coast | Steep rivers cutting through the Coast Mountains to deep fjords.
+    Skeena River = 300805
+    Central British Columbia Coast = 300806
+    Southern British Columbia Coast = 300807
+    Vancouver Island = 300808
+    Haida Gwaii = 300815
   Puget Sound = 1711
   Oregon and Washington Coast = 1710
   Klamath River and Northern California Coast
@@ -292,14 +329,129 @@ Pacific Ocean | Everything west of the Continental Divide that reaches the sea, 
     American Samoa = 2203
     Minor Outlying Islands = 2204
 
-Hudson Bay | A small corner of the northern plains drains north into Canada, through Lake Winnipeg and the Nelson River.
-  Lake Winnipeg and Nelson River
-    Red River of the North = 0902 | Flows north along the North Dakota-Minnesota border through Fargo and Grand Forks.
-    Souris River = 0901
-    Rainy River and Lake of the Woods = 0903
-    Saskatchewan River = 0904
+Hudson Bay | A vast inland sea that takes the rivers of the Canadian prairies and Shield, and the Red River from the United States.
+  Lake Winnipeg and Nelson River | Prairie rivers from the Rockies to Minnesota gather in Lake Winnipeg, and the Nelson carries them to Hudson Bay.
+    Saskatchewan River | Two branches rise in the Rockies, cross the prairies and join in Saskatchewan.
+      Bow River = 300502
+      Red Deer River = 300503
+      South Saskatchewan and Oldman Rivers = 0904 300501 300508
+      Battle River = 300506
+      North Saskatchewan River = 300504 300505 300507
+      Lower Saskatchewan River = 300511
+    Assiniboine River | Joins the Red River in the middle of Winnipeg.
+      Souris River = 0901 300514 | Rises in Saskatchewan, loops through North Dakota and returns to Canada.
+      Qu'Appelle River = 300510
+      Assiniboine River = 300513
+    Red River of the North = 0902 300515 | One of the few large rivers in the lower 48 states that flows north, into Manitoba and Lake Winnipeg.
+    Winnipeg River | Carries the lakes of northwestern Ontario and northern Minnesota to Lake Winnipeg.
+      Rainy River and Lake of the Woods = 0903
+      English River = 300517
+      Lower Winnipeg River = 300516
+    Lake Winnipeg | The remnant of a glacial lake that once covered most of Manitoba.
+      Lake Winnipeg open water = 300530
+      Eastern Lake Winnipeg = 300518
+      Western Lake Winnipeg = 300519
+      Lake Winnipegosis and Lake Manitoba = 300512
+    Nelson River
+      Grass and Burntwood Rivers = 300520
+      Lower Nelson River = 300521
+  Churchill River | Crosses northern Saskatchewan and Manitoba through a chain of lakes. Much of its water is now turned into the Nelson for hydropower.
+    Beaver River = 300601
+    Upper Churchill River = 300602
+    Reindeer River = 300604
+    Central Churchill River = 300603 300605
+    Lower Churchill River = 300606
+  Hudson Bay Lowlands | Broad, slow rivers crossing one of the largest wetlands on Earth.
+    Hayes River = 300401
+    Severn River = 300403
+    Winisk River = 300404
+    Attawapiskat and Ekwan Rivers = 300405 300406
+    Albany River
+      Upper Albany River = 300407
+      Kenogami River = 300410
+      Lower Albany River = 300408
+    Moose River
+      Missinaibi and Mattagami Rivers = 300412
+      Abitibi River = 300413
+      Lower Moose River = 300411
+    Harricanaw River = 300414
+    Southwestern Hudson Bay = 300402
+  Eastern James Bay and Hudson Bay | Quebec's great hydropower rivers.
+    Nottaway River = 300301
+    Broadback and Rupert Rivers = 300302
+    Eastmain River = 300303
+    La Grande River = 300304
+    Great Whale River = 300305
+    Eastern Hudson Bay = 300306 300307
+  Ungava Bay
+    Western Ungava Bay = 300308
+    Leaf River = 300310
+    Koksoak River
+      Lower Koksoak and Larch Rivers = 300311
+      Caniapiscau River = 300312
+    Eastern Ungava Bay = 300313
+  Western Hudson Bay | Tundra rivers northwest of the bay.
+    Seal River = 300607
+    Thlewiaza River = 300608
+    Thelon and Kazan Rivers
+      Thelon River = 300610
+      Dubawnt River = 300611
+      Kazan River = 300612
+      Chesterfield Inlet = 300613
+    Northwestern Hudson Bay = 300614 300615
+  Foxe Basin and Hudson Strait
+    Southampton Island = 300616 300617
+    Melville Peninsula = 300618
+    Baffin Island, Foxe Basin shore = 300619
+    Baffin Island, Hudson Strait shore = 300620
 
 Arctic Ocean | Alaska north of the Brooks Range and around Kotzebue Sound.
+  Mackenzie River | Canada's longest river system. From the head of the Finlay to the Arctic it runs about 2,600 miles.
+    Peace River | Rises in British Columbia and cuts through the Rockies.
+      Williston Lake = 300705
+      Upper Peace River = 300706
+      Smoky River = 300707
+      Central Peace River = 300708 300710
+      Lower Peace River = 300711
+    Athabasca River | Fed by the Columbia Icefield, it runs past the oil sands to Lake Athabasca.
+      Upper Athabasca River = 300701
+      Central Athabasca River = 300702 300703
+      Lower Athabasca River = 300704
+    Lake Athabasca and Slave River
+      Fond du Lac River = 300712
+      Lake Athabasca = 300713 300731
+      Slave River = 300714
+    Great Slave Lake | The deepest lake in North America.
+      Hay River = 300715
+      Southern Great Slave Lake = 300716
+      Taltson River = 300717
+      Lockhart River = 300718
+      Yellowknife and Snare Rivers = 300719
+      Marian River = 300720
+      Western Great Slave Lake = 300721
+      Great Slave Lake open water = 300730
+    Liard River
+      Upper Liard River = 301001
+      Central Liard River = 301002 301004
+      Fort Nelson River = 301003
+      Lower Liard River = 301005
+    Great Bear Lake and River = 301010
+    Lower Mackenzie River
+      Mackenzie River, Great Slave Lake to Camsell Bend = 301006 301007
+      Mackenzie River, Camsell Bend to the Ramparts = 301008 301011
+      Mackenzie Delta = 301012 301030
+      Peel River = 301013
+  Arctic Coast of Canada
+    Beaufort Sea = 301014
+    Amundsen Gulf = 301015
+    Coppermine River = 301016
+    Coronation and Queen Maud Gulfs = 301017
+    Back River = 301018
+    Gulf of Boothia = 301019
+  Arctic Islands
+    Southern Arctic Islands = 301020
+    Baffin Island, Arctic shore = 301021
+    Northern Arctic Islands = 301022
   Arctic Slope of Alaska
     Colville River = 190603
     Western Arctic and Utqiagvik = 190601 190602

@@ -6,15 +6,15 @@ export const LEVELS = [
   { one: 'River system', many: 'River systems', hint: 'everything one great river collects' },
   { one: 'Major river', many: 'Major rivers', hint: 'the largest branches' },
   { one: 'Tributary', many: 'Tributaries', hint: 'rivers that feed them' },
-  { one: 'Basin', many: 'Basins', hint: 'USGS 6-digit units' },
-  { one: 'Subbasin', many: 'Subbasins', hint: 'USGS 8-digit units' },
-  { one: 'Watershed', many: 'Watersheds', hint: 'USGS 10-digit units' },
-  { one: 'Subwatershed', many: 'Subwatersheds', hint: 'USGS 12-digit units' },
+  { one: 'Basin', many: 'Basins', hint: 'USGS 6-digit units, or Canadian sub-drainage areas' },
+  { one: 'Subbasin', many: 'Subbasins', hint: 'USGS 8-digit units, or Canadian sub-sub-drainage areas' },
+  { one: 'Watershed', many: 'Watersheds', hint: 'USGS 10-digit units and similar' },
+  { one: 'Subwatershed', many: 'Subwatersheds', hint: 'USGS 12-digit units and similar' },
 ] as const;
 export const DEEPEST = 8;
 
 /** Where a drainage link leads when it is not another watershed. */
-export const SEA = -1, CLOSED = -2, CANADA = -3, MEXICO = -4;
+export const SEA = -1, CLOSED = -2, MEXICO = -4;
 
 interface RawTable {
   name: string[]; code: string | string[] | null; note: string[] | null; kids: number[] | null;
@@ -63,7 +63,7 @@ export class Atlas {
   }
 
   has(L: number) { return !!this.t[L]; }
-  count(L: number) { return this.t[L]?.count ?? [0, 0, 0, 0, 0, 0, 0, 18911, 103068][L]; }
+  count(L: number) { return this.t[L]?.count ?? [0, 0, 0, 0, 0, 0, 0, 32881, 168799][L]; }
   official(r: Ref) { return this.t[r.L].name[r.i]; }
   name(r: Ref) { return this.official(r) || (r.L === DEEPEST || r.L === 7 ? `Unnamed ${LEVELS[r.L]!.one.toLowerCase()}` : '-'); }
   note(r: Ref) { return this.t[r.L].note?.[r.i] ?? ''; }
@@ -103,6 +103,12 @@ export class Atlas {
     const c = this.t[r.L].code!;
     return r.L === 5 ? (c as string[])[r.i] : this.code(this.parent(r)!) + (c as string).slice(r.i * 2, r.i * 2 + 2);
   }
+  /** The government's own code. Canadian ones are stored as 30 and numbers; 30050208 is drainage area 05BH. */
+  officialCode(r: Ref): { by: string; code: string } | null {
+    const c = this.code(r); if (!c) return null; if (!c.startsWith('30')) return { by: 'USGS code', code: c };
+    const letter = (n: number) => (n > 29 ? String(n - 30) : String.fromCharCode(64 + n));
+    return { by: 'Drainage area', code: c.slice(2, 4) + letter(+c.slice(4, 6)) + (c.length > 6 ? letter(+c.slice(6, 8)) : '') };
+  }
   parent(r: Ref): Ref | null { return r.L > 1 ? { L: r.L - 1, i: this.t[r.L].parent[r.i] } : null; }
   ancestor(r: Ref, L: number): Ref { let i = r.i; for (let k = r.L; k > L; k--) i = this.t[k].parent[i]; return { L, i }; }
   /** Units of level L inside r, as a half-open index range (members are stored side by side). */
@@ -138,7 +144,8 @@ export const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt
 export const slugify = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 export const same = (a: Ref | null, b: Ref | null) => a === b || (!!a && !!b && a.L === b.L && a.i === b.i);
 
-const STATES: Record<string, string> = { AL: 'Alabama', AK: 'Alaska', AZ: 'Arizona', AR: 'Arkansas', CA: 'California', CO: 'Colorado', CT: 'Connecticut', DE: 'Delaware', DC: 'Washington, D.C.', FL: 'Florida', GA: 'Georgia', HI: 'Hawaii', ID: 'Idaho', IL: 'Illinois', IN: 'Indiana', IA: 'Iowa', KS: 'Kansas', KY: 'Kentucky', LA: 'Louisiana', ME: 'Maine', MD: 'Maryland', MA: 'Massachusetts', MI: 'Michigan', MN: 'Minnesota', MS: 'Mississippi', MO: 'Missouri', MT: 'Montana', NE: 'Nebraska', NV: 'Nevada', NH: 'New Hampshire', NJ: 'New Jersey', NM: 'New Mexico', NY: 'New York', NC: 'North Carolina', ND: 'North Dakota', OH: 'Ohio', OK: 'Oklahoma', OR: 'Oregon', PA: 'Pennsylvania', RI: 'Rhode Island', SC: 'South Carolina', SD: 'South Dakota', TN: 'Tennessee', TX: 'Texas', UT: 'Utah', VT: 'Vermont', VA: 'Virginia', WA: 'Washington', WV: 'West Virginia', WI: 'Wisconsin', WY: 'Wyoming', PR: 'Puerto Rico', VI: 'U.S. Virgin Islands', GU: 'Guam', AS: 'American Samoa', MP: 'Northern Mariana Islands', CN: 'Canada', MX: 'Mexico' };
+const STATES: Record<string, string> = { AL: 'Alabama', AK: 'Alaska', AZ: 'Arizona', AR: 'Arkansas', CA: 'California', CO: 'Colorado', CT: 'Connecticut', DE: 'Delaware', DC: 'Washington, D.C.', FL: 'Florida', GA: 'Georgia', HI: 'Hawaii', ID: 'Idaho', IL: 'Illinois', IN: 'Indiana', IA: 'Iowa', KS: 'Kansas', KY: 'Kentucky', LA: 'Louisiana', ME: 'Maine', MD: 'Maryland', MA: 'Massachusetts', MI: 'Michigan', MN: 'Minnesota', MS: 'Mississippi', MO: 'Missouri', MT: 'Montana', NE: 'Nebraska', NV: 'Nevada', NH: 'New Hampshire', NJ: 'New Jersey', NM: 'New Mexico', NY: 'New York', NC: 'North Carolina', ND: 'North Dakota', OH: 'Ohio', OK: 'Oklahoma', OR: 'Oregon', PA: 'Pennsylvania', RI: 'Rhode Island', SC: 'South Carolina', SD: 'South Dakota', TN: 'Tennessee', TX: 'Texas', UT: 'Utah', VT: 'Vermont', VA: 'Virginia', WA: 'Washington', WV: 'West Virginia', WI: 'Wisconsin', WY: 'Wyoming', PR: 'Puerto Rico', VI: 'U.S. Virgin Islands', GU: 'Guam', AS: 'American Samoa', MP: 'Northern Mariana Islands', CN: 'Canada', MX: 'Mexico', AB: 'Alberta', BC: 'British Columbia', MB: 'Manitoba', NB: 'New Brunswick', NL: 'Newfoundland and Labrador', NS: 'Nova Scotia', NT: 'Northwest Territories', NU: 'Nunavut', ON: 'Ontario', PE: 'Prince Edward Island', QC: 'Quebec', SK: 'Saskatchewan', YT: 'Yukon' };
+export const PROVINCES = ['AB', 'BC', 'MB', 'NB', 'NL', 'NS', 'NT', 'NU', 'ON', 'PE', 'QC', 'SK', 'YT'];
 export const stateName = (s: string) => STATES[s] ?? s;
 
 const MI2 = 0.386102;

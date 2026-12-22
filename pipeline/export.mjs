@@ -56,14 +56,15 @@ polys.forEach((ps, h) => { for (const p of ps) { const r = p[0]; let a = Infinit
   for (let x = Math.floor(a / C); x <= c / C; x++) for (let y = Math.floor(b / C); y <= d / C; y++) { const k = x + ',' + y; (grid.get(k) ?? grid.set(k, []).get(k)).push([h, p]); } } });
 const inRing = (x, y, r) => { let c = false; for (let i = 0, n = r.length, j = n - 2; i < n; j = i, i += 2) if ((r[i + 1] > y) !== (r[j + 1] > y) && x < ((r[j] - r[i]) * (y - r[i + 1])) / (r[j + 1] - r[i + 1]) + r[i]) c = !c; return c; };
 const find = (lon, lat) => { const x = (lon + 180) * Q, y = -(lat + 90) * Q; for (const [h, p] of grid.get(Math.floor(x / C) + ',' + Math.floor(y / C)) ?? []) if (inRing(x, y, p[0]) && !p.slice(1).some((q) => inRing(x, y, q))) return h; return -1; };
+const PROVINCE = { '01': 'AB', '02': 'BC', '03': 'MB', '04': 'NB', '05': 'NL', '07': 'NS', '08': 'ON', '09': 'PE', 10: 'QC', 11: 'SK', 12: 'YT', 13: 'NT', 14: 'NU' }; // GeoNames numbers them
 const rows = [], skip = new Set(['PPLX', 'PPLH', 'PPLQ', 'PPLW', 'PPLCH']); let lost = 0;
 for (const line of fs.readFileSync(cities, 'utf8').split('\n')) {
-  const f = line.split('\t'); if (!['US', 'PR', 'VI', 'GU', 'AS', 'MP'].includes(f[8]) || skip.has(f[7]) || f[0] === '4300488') continue; // Meads, Kentucky: a hamlet listed with 288,649 people
+  const f = line.split('\t'); if (!['US', 'CA', 'PR', 'VI', 'GU', 'AS', 'MP'].includes(f[8]) || skip.has(f[7]) || f[0] === '4300488') continue; // Meads, Kentucky: a hamlet listed with 288,649 people
   const h = find(+f[5], +f[4]); if (h < 0) { lost++; continue; }
-  rows.push([f[1], f[8] === 'US' ? f[10] : f[8], Math.round(+f[5] * 1000), Math.round(+f[4] * 1000), +f[14], h]);
+  rows.push([f[1], f[8] === 'US' ? f[10] : f[8] === 'CA' ? PROVINCE[f[10]] : f[8], Math.round(+f[5] * 1000), Math.round(+f[4] * 1000), +f[14], h]);
 }
 rows.sort((a, b) => b[4] - a[4]);
 gz('towns.json', { name: rows.map((r) => r[0]), state: rows.map((r) => r[1]).join(' '), pt: rows.flatMap((r) => [r[2], r[3]]), pop: rows.map((r) => r[4]), h: rows.map((r) => r[5]) });
 console.log(`${rows.length} towns placed, ${lost} outside any watershed`);
-for (const t of ['Pittsburgh', 'Denver', 'Miami', 'Chicago', 'Phoenix', 'Fargo', 'Salt Lake City', 'Boise', 'Anchorage', 'Honolulu', 'Knoxville']) { const r = rows.find((x) => x[0] === t), s = []; for (let L = 1, h = r[5]; L <= 8; L++) s.push(U[L].find((u) => h >= u.start && h < u.end).name); console.log(' ', t, r[1], '|', s.join(' > ')); }
+for (const t of ['Pittsburgh', 'Denver', 'Miami', 'Chicago', 'Phoenix', 'Fargo', 'Salt Lake City', 'Boise', 'Anchorage', 'Honolulu', 'Knoxville', 'Calgary', 'Winnipeg', 'Ottawa', 'Vancouver', 'Iqaluit']) { const r = rows.find((x) => x[0] === t), s = []; for (let L = 1, h = r[5]; L <= 8; L++) s.push(U[L].find((u) => h >= u.start && h < u.end).name); console.log(' ', t, r[1], '|', s.join(' > ')); }
 console.log('types', [...new Set(types)].join(' '));

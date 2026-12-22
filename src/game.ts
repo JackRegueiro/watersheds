@@ -51,8 +51,9 @@ export class Game {
   }
   private load() {
     return (this.loading ??= (async () => {
-      const [bank, flow, usa] = await Promise.all([loadJson<Bank>('game.json'), this.host.flow(), loadJson<{ features: Feature<Polygon | MultiPolygon, { STUSPS: string }>[] }>('usa.json'), this.host.ready()]);
-      for (const f of usa.features) this.states.set(f.properties.STUSPS, f.geometry);
+      type Shapes = { features: Feature<Polygon | MultiPolygon, { STUSPS: string }>[] };
+      const [bank, flow, usa, canada] = await Promise.all([loadJson<Bank>('game.json'), this.host.flow(), loadJson<Shapes>('usa.json'), loadJson<Shapes>('provinces.json'), this.host.ready()]);
+      for (const f of [...usa.features, ...canada.features]) this.states.set(f.properties.STUSPS, f.geometry);
       this.judge = new Judge(this.host.atlas, flow, bank);
     })().catch((e) => { this.loading = undefined; throw e; }));
   }
@@ -129,7 +130,7 @@ export class Game {
     let title = '', text = '', extra = '', view = this.host.frame;
     if (r.kind === 'splash') {
       title = 'Where does this raindrop reach the sea?'; text = `It lands near ${r.pin.name}, ${stateName(r.pin.state)}. Click the coast where its water comes out.`;
-      extra = '<button type="button" class="act" data-go="never">It never reaches the sea</button>'; this.marks.push(map.marker('rain', r.pin.pt, r.pin.name));
+      view = this.around([r.pin.pt]); extra = '<button type="button" class="act" data-go="never">It never reaches the sea</button>'; this.marks.push(map.marker('rain', r.pin.pt, r.pin.name));
     } else if (r.kind === 'edge') {
       const t = target(r.target), shape = this.states.get(r.state)!;
       title = `Drop a pin in ${stateName(r.state)} ${t.id === 'closed' ? 'whose water' : 'that'} ${t.say}`; text = `The closer you get to the edge of that drainage area, the more you score. Cross it and you score nothing.${t.hint ? ` ${t.hint}` : ''}`;
@@ -137,12 +138,14 @@ export class Game {
     } else {
       const yes = J.mark(r.yes), no = r.no.map((n) => J.mark(n));
       title = `Drop a pin whose water passes ${yes.name}${no.length ? `, but not ${list(no.map((m) => m.name), 'or')}` : ''}`; text = `Anywhere upstream${no.length ? ' works, as long as it avoids the crossed-out place' + (no.length > 1 ? 's' : '') : ' works'}. A near miss still scores a little.`;
-      this.marks.push(map.marker('yes', yes.pt, short(yes.name)), ...no.map((m) => map.marker('no', m.pt, short(m.name))));
+      view = this.around([yes, ...no].map((m) => m.pt)); this.marks.push(map.marker('yes', yes.pt, short(yes.name)), ...no.map((m) => map.marker('no', m.pt, short(m.name))));
     }
     this.paint(`${this.bar()}<p class="kind">${TITLE[r.kind]}</p><h2>${esc(title)}</h2><p>${esc(text)}</p><div class="acts"><button type="button" class="act main" data-go="lock" disabled>Lock in my pin</button>${extra}</div>`);
     if (this.host.small.matches) { const c = document.querySelector('.maplibregl-ctrl-attrib'); c?.classList.remove('maplibregl-compact-show'); c?.removeAttribute('open'); } // fold the credits away from where people tap
     this.fit(view);
   }
+  /** The lower 48, stretched north when a round needs Canada. */
+  private around(pts: Pt[]): Box { const f = this.host.frame, top = Math.max(...pts.map((p) => p[1])); return top < 48 ? f : [Math.min(f[0], -130), f[1] + 4, Math.max(f[2], -62), Math.min(72, top + 9)]; }
   private marked(r: Round) { return r.kind === 'splash' ? [r.pin.name] : r.kind === 'pass' ? [r.yes, ...r.no].map((m) => this.judge!.mark(m).name) : []; }
   private box(g: Polygon | MultiPolygon) { return bounds((g.type === 'Polygon' ? [g.coordinates] : g.coordinates).flatMap((p) => p[0] as Pt[]), 0.1); }
 
@@ -191,7 +194,7 @@ export class Game {
   private sea(h: number, dry: boolean, legs: Leg[]) {
     const J = this.judge!, sys = J.system(h), ocean = this.host.atlas.ocean(J.bottom(h).last);
     if (dry) { const end = legs[legs.length - 1]?.name ?? ''; return /Lake|Sea$/.test(end) ? the(end) : 'a basin with no way out'; }
-    return /^Gulf of Mexico/.test(ocean) ? 'the Gulf of Mexico' : sys === 'Colorado River' ? 'the Gulf of California' : /^(Chesapeake Bay|Lake Winnipeg)/.test(sys) ? (sys === 'Chesapeake Bay' ? sys : 'Hudson Bay') : `the ${ocean}`;
+    return /^Gulf of Mexico/.test(ocean) ? 'the Gulf of Mexico' : sys === 'Colorado River' ? 'the Gulf of California' : sys === 'Chesapeake Bay' ? sys : ocean === 'Hudson Bay' ? ocean : `the ${ocean}`;
   }
   private fact(h: number, legs: Leg[]) {
     const sys = this.judge!.system(h);
@@ -200,7 +203,8 @@ export class Game {
     if (sys === 'Great Basin') return ' The Great Basin has no way out, so its rivers end in salty lakes or dry up.';
     if (/^Salton/.test(sys)) return ' This land sits below sea level, so nothing can flow out.';
     if (sys === 'Colorado River') return ' These days farms and cities use so much of it that it rarely gets that far.';
-    if (/^Lake Winnipeg/.test(sys)) return ' Rivers here run north, into Canada.';
+    if (/^Lake Winnipeg/.test(sys)) return ' Rivers from here gather in Lake Winnipeg and run out through the Nelson.';
+    if (sys === 'Mackenzie River') return ' The Mackenzie is the longest river system in Canada.';
     return '';
   }
 

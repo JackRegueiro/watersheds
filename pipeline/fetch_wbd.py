@@ -12,10 +12,13 @@ BASE = "https://prd-tnm.s3.amazonaws.com/StagedProducts/Hydrography/WBD/HU2/Shap
 WANT = {f"WBDHU12.{e}" for e in ("shp", "dbf")} | {f"WBDHU{d}.dbf" for d in (2, 4, 6, 8, 10)}
 
 
+AGENT = {"User-Agent": "watersheds-pipeline/1.0"}  # some hosts turn away Python's default name
+
+
 class HttpFile(io.RawIOBase):
     def __init__(self, url):
         self.url, self.pos = url, 0
-        with urllib.request.urlopen(urllib.request.Request(url, method="HEAD"), timeout=60) as r:
+        with urllib.request.urlopen(urllib.request.Request(url, method="HEAD", headers=AGENT), timeout=60) as r:
             self.size = int(r.headers["Content-Length"])
 
     def seekable(self): return True
@@ -29,7 +32,7 @@ class HttpFile(io.RawIOBase):
     def readinto(self, b):
         n = min(len(b), self.size - self.pos)
         if n <= 0: return 0
-        req = urllib.request.Request(self.url, headers={"Range": f"bytes={self.pos}-{self.pos + n - 1}"})
+        req = urllib.request.Request(self.url, headers={**AGENT, "Range": f"bytes={self.pos}-{self.pos + n - 1}"})
         for attempt in range(5):
             try:
                 with urllib.request.urlopen(req, timeout=120) as r: data = r.read()
