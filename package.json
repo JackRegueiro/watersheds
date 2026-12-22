@@ -1,0 +1,26 @@
+{
+  "name": "watersheds",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@fontsource-variable/public-sans": "^5.3.1",
+    "@fontsource-variable/source-serif-4": "^5.3.2",
+    "maplibre-gl": "^6.23.0",
+    "pmtiles": "^4.5.0"
+  },
+  "devDependencies": {
+    "@types/geojson": "^7946.0.16",
+    "geojson-vt": "^5.0.4",
+    "mapshaper": "^0.8.25",
+    "polylabel": "^2.1.0",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.5",
+    "vt-pbf": "^3.1.3"
+  }
+}

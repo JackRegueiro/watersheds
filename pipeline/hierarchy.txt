@@ -1,0 +1,329 @@
+# The four hand-built levels above the USGS units: ocean > river system > major river > tributary.
+#
+# Two-space indentation gives the level. "= codes" lists the USGS hydrologic unit codes (4 or 6 digits)
+# that make up a unit; a line that ends the tree early stands for itself at every level below.
+# Text after "|" is the description shown in the app.
+#
+# USGS's own top level (HUC2) is partly administrative - it lists the Tennessee separately from the
+# Ohio, for example - so these groups follow where the water actually goes instead.
+
+Atlantic Ocean | Everything east of the Appalachian crest, plus the Great Lakes, which reach the Atlantic through the St. Lawrence River.
+  Great Lakes and St. Lawrence River | Five lakes that spill into one another, over Niagara Falls and out the St. Lawrence. Together they hold about a fifth of the world's fresh surface water.
+    Lake Superior | The largest, deepest and highest of the Great Lakes. It empties into Lake Huron through the St. Marys River.
+      Lake Superior, U.S. shore = 0401 0402
+      Lake Superior, Canadian shore = 0416 0417 0432 0433
+      Lake Superior open water = 0418
+    Lake Michigan | The only Great Lake entirely inside the United States. It joins Lake Huron at the Straits of Mackinac.
+      Western Lake Michigan = 0403 0404
+      Eastern Lake Michigan = 0405 0406
+      Lake Michigan open water = 0419
+    Lake Huron | Receives Superior and Michigan, then drains south through the St. Clair River.
+      Lake Huron, Michigan shore = 0407 0408
+      Georgian Bay and Ontario shore = 0420 0421 0422 0423
+      Lake Huron open water = 0424
+    Lake Erie | The shallowest Great Lake. Its outlet is the Niagara River.
+      St. Clair and Detroit Rivers = 0409
+      Maumee River and Western Lake Erie = 0410
+      Southern Lake Erie = 0411 0412
+      Northern Lake Erie = 0425
+      Lake Erie open water = 0426
+    Lake America (Lake Ontario) | The last lake in the chain, below Niagara Falls. Named Lake Ontario in Canada, and Lake America in U.S. federal data since August 2026.
+      Genesee River and southwest shore = 0413
+      Oswego and Black Rivers = 0414
+      Northern shore and Niagara = 0427
+      Lake America (Lake Ontario) open water = 0428
+    St. Lawrence River | Carries the outflow of all five Great Lakes to the Gulf of St. Lawrence.
+      Upper St. Lawrence River = 0429
+      Lake Champlain and Middle St. Lawrence = 0430
+      Lower St. Lawrence River = 0431
+  Gulf of Maine Rivers | Rivers of Maine, New Hampshire and northeastern Massachusetts that run to the Gulf of Maine and the Bay of Fundy.
+    St. John River = 0101 | Forms part of the border between Maine and New Brunswick before crossing into Canada.
+    Penobscot River = 0102
+    Kennebec and Androscoggin Rivers | The two rivers meet in Merrymeeting Bay, just above the sea.
+      Kennebec River = 0103
+      Androscoggin River = 0104
+    Maine Coast = 0105
+    Merrimack and Saco Rivers
+      Saco River and Casco Bay = 0106
+      Merrimack River = 0107
+  Connecticut River = 0108 | New England's longest river, running from the Canadian border to Long Island Sound.
+  Southern New England and Long Island | Short rivers and bays from Cape Cod to New York City.
+    Massachusetts and Rhode Island Coast = 0109
+    Connecticut Coast = 0110
+    Long Island = 020302
+  Hudson River | Begins high in the Adirondacks. Its lower half is a tidal estuary that reaches 150 miles inland to Troy.
+    Upper Hudson and Mohawk Rivers = 0202
+    Lower Hudson River = 020301
+  Delaware River and Jersey Shore
+    Delaware River | Supplies drinking water to New York City and Philadelphia.
+      Upper Delaware River = 020401
+      Lower Delaware River = 020402
+    Jersey Shore and Delmarva Coast = 020403
+  Chesapeake Bay | The largest estuary in the United States, fed by rivers from six states and Washington, D.C.
+    Susquehanna River = 0205 | The Chesapeake's largest tributary, supplying about half of the bay's fresh water.
+    Potomac River = 0207 | Flows past Washington, D.C. on its way to the Chesapeake.
+    Upper Chesapeake Bay = 0206
+    Rappahannock, York and James Rivers = 0208
+  Albemarle and Pamlico Sounds | Rivers that end in the shallow sounds behind North Carolina's Outer Banks.
+    Roanoke and Chowan Rivers = 0301
+    Neuse and Tar-Pamlico Rivers = 0302
+  Carolina Coast Rivers | Rivers that fall from the Blue Ridge and Piedmont to the Carolina coast.
+    Cape Fear River = 0303
+    Pee Dee River = 0304
+    Santee and Edisto Rivers = 0305
+  Georgia Coast Rivers
+    Savannah and Ogeechee Rivers = 0306
+    Altamaha and St. Marys Rivers = 0307
+  St. Johns River and Florida's East Coast = 0308 | The St. Johns is one of the few large U.S. rivers that flows north.
+  Puerto Rico and U.S. Virgin Islands | Short, steep island rivers running to the Atlantic and the Caribbean Sea.
+    Puerto Rico = 2101
+    U.S. Virgin Islands = 2102
+
+Gulf of Mexico (Gulf of America) | Collects most of the water between the Rockies and the Appalachians. The Mississippi alone brings it water from about 40 percent of the lower 48 states.
+  Mississippi River | The largest watershed in North America. It gathers water from more than 30 states between the Rockies and the Appalachians.
+    Upper Mississippi River | From Lake Itasca in Minnesota to the mouth of the Ohio at Cairo, Illinois.
+      Mississippi Headwaters = 0701
+      Minnesota River = 0702
+      St. Croix River = 0703
+      Black and Root Rivers = 0704
+      Chippewa River = 0705
+      Maquoketa and Plum Rivers = 0706
+      Wisconsin River = 0707
+      Iowa, Skunk and Wapsipinicon Rivers = 0708
+      Rock River = 0709
+      Des Moines River = 0710
+      Salt River = 0711
+      Illinois River = 0712 0713
+      Kaskaskia and Meramec Rivers = 0714
+    Missouri River | The longest river in the United States. It starts in the Montana Rockies and joins the Mississippi near St. Louis.
+      Missouri Headwaters = 1002
+      Marias and Musselshell Rivers = 1003 1004
+      Milk River = 1005
+      Poplar River and Fort Peck = 1006
+      Yellowstone River = 1007 1008 1009 1010 | The Missouri's largest tributary by flow, often called the longest free-flowing river in the lower 48 states.
+      Little Missouri River and Lake Sakakawea = 1011
+      Cheyenne River = 1012
+      Lake Oahe and the Grand River = 1013
+      White River (South Dakota) = 1014
+      Niobrara River = 1015
+      James River (Dakotas) = 1016
+      Big Sioux River = 1017
+      Platte River = 1018 1019 1020 1021 1022 | Two branches rise in the Colorado Rockies and meet in Nebraska.
+      Little Sioux and Nishnabotna Rivers = 1023 1024
+      Kansas River = 1025 1026 1027
+      Grand and Chariton Rivers = 1028
+      Osage and Gasconade Rivers = 1029
+      Lower Missouri River = 1030
+    Ohio River | The Mississippi's largest tributary by volume. It forms at Pittsburgh, where the Allegheny and Monongahela meet.
+      Allegheny River = 0501
+      Monongahela River = 0502
+      Upper Ohio River = 0503
+      Muskingum River = 0504
+      Kanawha River = 0505
+      Scioto River = 0506
+      Big Sandy and Guyandotte Rivers = 0507
+      Great Miami River = 0508
+      Middle Ohio River = 0509
+      Kentucky and Licking Rivers = 0510
+      Green River (Kentucky) = 0511
+      Wabash River = 0512
+      Cumberland River = 0513
+      Lower Ohio River = 0514
+      Tennessee River = 0601 0602 0603 0604 | The Ohio's largest tributary. USGS files it as a region of its own, but its water joins the Ohio at Paducah, Kentucky.
+    Arkansas River | Runs from the Colorado Rockies across the southern plains to the Mississippi.
+      Upper Arkansas River = 1102
+      Middle Arkansas River = 1103 1106
+      Cimarron River = 1104 1105
+      Neosho and Verdigris Rivers = 1107
+      Canadian River = 1108 1109 1110
+      Lower Arkansas River = 1111
+    White River (Arkansas) = 1101 | Drains the Ozarks of Arkansas and Missouri.
+    Red River | Marks much of the Texas-Oklahoma border, then crosses Louisiana to the Atchafalaya and Mississippi.
+      Upper Red River and Washita = 1112 1113
+      Middle Red River and Sulphur = 1114
+      Ouachita and Lower Red Rivers = 0804
+      Boeuf and Tensas Rivers = 0805
+    Lower Mississippi River | From the mouth of the Ohio to the delta below New Orleans.
+      Hatchie and Obion Rivers = 0801
+      St. Francis River = 0802
+      Yazoo River = 0803
+      Big Black River = 0806
+      Mississippi Delta and New Orleans = 0809
+      Atchafalaya and Vermilion Rivers = 080801
+  Everglades and South Florida | Water moves from the Kissimmee River to Lake Okeechobee and on through the Everglades. The southeast coast around Miami is grouped here too, though its canals drain to the Atlantic.
+    Kissimmee River = 030901
+    Everglades and South Florida Coast = 030902
+  Florida Gulf Coast
+    Peace River and Tampa Bay = 0310
+    Suwannee River = 0311
+    Ochlockonee River = 0312
+  Apalachicola River = 0313 | Combines the Chattahoochee, which supplies Atlanta, and the Flint.
+  Mobile River | Alabama's main river network, which ends in Mobile Bay.
+    Alabama and Coosa Rivers = 0315
+    Tombigbee and Black Warrior Rivers = 0316
+  Central Gulf Coast
+    Choctawhatchee and Escambia Rivers = 0314
+    Pascagoula River = 0317
+    Pearl River = 0318
+    Lake Maurepas = 0807
+  Sabine, Neches and Calcasieu Rivers
+    Calcasieu and Mermentau Rivers = 080802
+    Sabine River = 1201 | Forms much of the Texas-Louisiana border.
+    Neches River = 1202
+  Trinity River and Galveston Bay
+    Trinity River = 1203 | Flows from Dallas-Fort Worth to Galveston Bay.
+    San Jacinto River and Galveston Bay = 1204
+  Brazos River | Crosses Texas from the high plains to the Gulf.
+    Upper Brazos River = 1205
+    Middle Brazos River = 1206
+    Lower Brazos River = 1207
+  Colorado River (Texas) | A separate river from the Colorado of the Grand Canyon. This one runs entirely within Texas, through Austin.
+    Upper Colorado River (Texas) = 1208
+    Lower Colorado River (Texas) = 1209
+  South Texas Coast
+    Guadalupe and San Antonio Rivers = 1210
+    Nueces River = 1211
+  Rio Grande | Rises in the Colorado Rockies and forms the whole Texas-Mexico border.
+    Upper Rio Grande | From the San Juan Mountains of Colorado through New Mexico to El Paso.
+      Rio Grande Headwaters = 1301
+      Rio Grande and Elephant Butte = 1302
+      Rio Grande at El Paso = 130301
+    Pecos River = 1306 1307
+    Lower Rio Grande
+      Big Bend and Amistad = 1304
+      Falcon Lake = 1308
+      Rio Grande Valley = 1309
+    Mexican Tributaries
+      Rio Conchos = 1310
+      Rio Salado = 1311
+      Rio San Juan = 1312
+
+Pacific Ocean | Everything west of the Continental Divide that reaches the sea, plus Hawaii, southern and western Alaska, and the Pacific territories.
+  Columbia River | The largest river by volume flowing into the Pacific from the Americas.
+    Upper Columbia River
+      Kootenai, Pend Oreille and Spokane Rivers = 1701
+      Columbia River at Grand Coulee = 1702
+      Yakima River = 1703
+    Snake River | The Columbia's largest tributary. It rises in Yellowstone and cuts through Hells Canyon.
+      Upper Snake River = 1704
+      Middle Snake River = 1705
+      Lower Snake River = 1706
+    Lower Columbia River
+      Deschutes and John Day Rivers = 1707
+      Lower Columbia River = 1708
+      Willamette River = 1709
+  Puget Sound = 1711
+  Oregon and Washington Coast = 1710
+  Klamath River and Northern California Coast
+    Klamath River = 180102 | Four dams were removed here by 2024, the largest dam removal in U.S. history.
+    Northern California Coast = 180101
+  Sacramento-San Joaquin and San Francisco Bay | California's Central Valley. Its two main rivers meet in a delta and leave through the Golden Gate.
+    Sacramento River = 1802
+    San Joaquin River = 1804
+    Tulare Lake Basin = 1803 | Normally a closed basin. Its rivers reach the San Joaquin only in very wet years.
+    San Francisco Bay = 1805
+  Central and Southern California Coast
+    Central California Coast = 1806
+    Southern California Coast = 1807
+  Colorado River | Supplies water to about 40 million people in seven states and Mexico. It is used so heavily that it rarely reaches the sea.
+    Upper Colorado River
+      Colorado Headwaters = 1401
+      Gunnison River = 1402
+      Dolores River = 1403
+      Green River = 1404 1405 1406
+      San Juan River = 1408
+      Dirty Devil River and Lake Powell = 1407
+    Lower Colorado River
+      Grand Canyon and Lake Mead = 1501
+      Little Colorado River = 1502
+      Lower Colorado River = 1503
+    Gila River | Drains most of southern Arizona, including Phoenix and Tucson.
+      Upper Gila River = 1504
+      Middle Gila River = 1505
+      Salt River = 1506
+      Lower Gila River = 1507
+  Sonoran Desert Rivers = 1508 | Desert streams that cross into Mexico toward the Gulf of California.
+  Southeast Alaska = 1901 | Glacial rivers and fjords of the Alaska panhandle.
+  Southcentral Alaska
+    Copper River = 190201
+    Prince William Sound = 190202
+    Cook Inlet and Susitna River
+      Susitna River = 190205
+      Knik Arm and Matanuska River = 190204
+      Kenai Peninsula = 190203
+      Western Cook Inlet = 190206
+      Cook Inlet = 190208
+    Kodiak Island and Shelikof Strait = 190207
+  Western Alaska | Rivers running to the Bering Sea, including the salmon runs of Bristol Bay.
+    Bristol Bay
+      Kvichak River and Alaska Peninsula = 190302
+      Nushagak River = 190303
+    Kuskokwim River
+      Upper Kuskokwim River = 190304
+      Lower Kuskokwim River = 190305
+    Norton Sound = 190501
+    Aleutian Islands = 190301
+  Yukon River | Begins in British Columbia and crosses all of Alaska to the Bering Sea.
+    Upper Yukon River = 1907
+    Middle Yukon River
+      Porcupine River = 190801
+      Chandalar and Christian Rivers = 190802
+      Tanana River = 190803
+      Beaver Creek and Yukon Flats = 190804
+    Lower Yukon River
+      Koyukuk River = 190901
+      Melozitna River = 190902
+      Yukon Delta = 190903
+  Hawaiian Islands
+    Hawaii (Big Island) = 2001
+    Maui, Molokai, Lanai and Kahoolawe
+      Maui = 2002
+      Molokai = 2005
+      Lanai = 2004
+      Kahoolawe = 2003
+    Oahu = 2006
+    Kauai and Niihau
+      Kauai = 2007
+      Niihau = 2008
+    Northwestern Hawaiian Islands = 2009
+  Guam, Marianas and American Samoa
+    Guam = 2201
+    Northern Mariana Islands = 2202
+    American Samoa = 2203
+    Minor Outlying Islands = 2204
+
+Hudson Bay | A small corner of the northern plains drains north into Canada, through Lake Winnipeg and the Nelson River.
+  Lake Winnipeg and Nelson River
+    Red River of the North = 0902 | Flows north along the North Dakota-Minnesota border through Fargo and Grand Forks.
+    Souris River = 0901
+    Rainy River and Lake of the Woods = 0903
+    Saskatchewan River = 0904
+
+Arctic Ocean | Alaska north of the Brooks Range and around Kotzebue Sound.
+  Arctic Slope of Alaska
+    Colville River = 190603
+    Western Arctic and Utqiagvik = 190601 190602
+    Prudhoe Bay and Eastern Arctic = 190604 190605
+  Kotzebue Sound and Chukchi Sea
+    Kobuk and Selawik Rivers = 190503
+    Noatak River and Lisburne Peninsula = 190504
+    Kotzebue Sound = 190505
+    Northern Seward Peninsula = 190502
+
+No outlet to the sea | Closed basins. Rain and snow that land here never reach an ocean. They end in salt lakes and dry lake beds, or soak into the ground.
+  Great Basin | The largest area of closed drainage in North America, covering most of Nevada and western Utah.
+    Great Salt Lake
+      Bear River = 1601
+      Great Salt Lake and Jordan River = 1602
+    Sevier Lake and Escalante Desert = 1603
+    Lahontan Basin | The bed of an ice-age lake that once covered much of northwestern Nevada.
+      Humboldt River and Black Rock Desert = 1604
+      Truckee, Carson and Walker Rivers = 1605
+      Honey Lake and Eagle Lake = 1808
+    Central Nevada Desert Basins = 1606
+    Oregon Closed Basins = 1712
+    Mojave Desert, Owens Valley and Mono Lake = 1809
+  Salton Sea and Southern Mojave = 1810
+  New Mexico Closed Basins
+    Tularosa and Salt Basins = 1305
+    Mimbres River = 130302

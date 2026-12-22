@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Watersheds of the United States</title>
+<meta name="description" content="An interactive map of every watershed in the United States, from oceans down to local creeks.">
+<meta name="theme-color" content="#15485f">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 30'%3E%3Cpath fill='%2317608c' d='M12 1.5S2.5 13 2.5 19a9.5 9.5 0 0 0 19 0C21.5 13 12 1.5 12 1.5Z'/%3E%3C/svg%3E">
+</head>
+<body>
+<div id="map" role="application" aria-label="Map of United States watersheds"></div>
+<div id="tip" hidden></div>
+
+<aside id="panel" aria-label="Watershed details">
+  <button id="grip" type="button" aria-expanded="false" aria-controls="panel"><span></span><b id="grip-label">Watersheds</b></button>
+  <header>
+    <h1>Watersheds of the United States</h1>
+    <div id="search">
+      <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5"/><path d="m13 13 4.5 4.5"/></svg>
+      <input id="q" type="search" placeholder="Search a river or your town" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="false" aria-controls="hits" aria-label="Search a river or your town">
+      <ul id="hits" role="listbox" hidden></ul>
+    </div>
+  </header>
+  <div id="scroll">
+    <section id="ladder" aria-label="Levels of detail">
+      <div id="rungs"></div>
+      <label class="switch"><input type="checkbox" id="auto" checked><i></i><span>Show finer watersheds as I zoom in</span></label>
+    </section>
+    <section id="detail" aria-live="polite"></section>
+  </div>
+</aside>
+
+<nav id="tools" aria-label="Map controls">
+  <div class="stack">
+    <button type="button" data-do="in" title="Zoom in" aria-label="Zoom in"><svg viewBox="0 0 20 20"><path d="M10 4v12M4 10h12"/></svg></button>
+    <button type="button" data-do="out" title="Zoom out" aria-label="Zoom out"><svg viewBox="0 0 20 20"><path d="M4 10h12"/></svg></button>
+    <button type="button" data-do="home" title="Whole country" aria-label="Show the whole country"><svg viewBox="0 0 20 20"><path d="M3 8V3h5M17 8V3h-5M3 12v5h5M17 12v5h-5"/></svg></button>
+    <button type="button" data-do="locate" title="My watershed" aria-label="Find the watershed I am in"><svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="5"/><path d="M10 1.5V5M10 15v3.500M1.500 10H5M15 10h3.500"/></svg></button>
+  </div>
+  <div class="stack words">
+    <button type="button" data-do="globe" aria-pressed="true">Globe</button>
+    <button type="button" data-do="tilt" aria-pressed="false">3D</button>
+    <button type="button" data-do="layers" aria-expanded="false" aria-controls="layers">Layers</button>
+  </div>
+  <div id="layers" hidden>
+    <label><input type="checkbox" data-layer="rivers" checked> Rivers</label>
+    <label><input type="checkbox" data-layer="towns" checked> Towns</label>
+    <label><input type="checkbox" data-layer="states" checked> State lines</label>
+    <label><input type="checkbox" data-layer="relief" checked> Terrain shading</label>
+  </div>
+</nav>
+<div id="toast" role="status" hidden></div>
+<script type="module" src="/src/main.ts"></script>
+</body>
+</html>
