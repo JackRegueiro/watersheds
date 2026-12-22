@@ -1,5 +1,5 @@
 import './style.css';
-import { Atlas, LEVELS, DEEPEST, CLOSED, CANADA, comparison, esc, miles, same, sqmi, stateName, type Ref } from './data';
+import { Atlas, LEVELS, DEEPEST, CLOSED, CANADA, comparison, esc, loadJson, miles, same, sqmi, stateName, type Labels, type Ref } from './data';
 import { Flow, distance, type Pt } from './flow';
 import { Atlasmap, FIRST_ZOOM } from './map';
 import { Search, type Hit } from './search';
@@ -176,7 +176,6 @@ function nearestUnit(sub: number, pt: Pt) {
 
 // ------------------------------------------------------------ the game
 const game = new Game($('game'), { atlas, map, flow: getFlow, ready: () => fineReady, toast, small, frame: LOWER48, flat: () => { const b = document.querySelector('[data-do=tilt]')!; if (map.tilted) { b.setAttribute('aria-pressed', 'false'); map.tilt(false); } }, closed: () => {
-  for (const box of document.querySelectorAll<HTMLInputElement>('[data-layer]')) map.toggle(box.dataset.layer as 'rivers', box.checked);
   shownOnce = false; refreshLevel(); drawRungs(); drawDetail(); home(); if (/^#play/.test(location.hash)) history.pushState(null, '', location.pathname + location.search);
 } });
 function openGame(code = '') {
@@ -241,7 +240,10 @@ $('tools').addEventListener('click', (e) => {
     case 'locate': locate();
   }
 });
-$('layers').addEventListener('change', (e) => { const t = e.target as HTMLInputElement; map.toggle(t.dataset.layer as 'rivers', t.checked); });
+$('layers').addEventListener('change', (e) => { const t = e.target as HTMLInputElement, what = t.dataset.layer as 'everyday'; map.toggle(what, t.checked); if (what === 'everyday') remember(t.checked); });
+/** The everyday map stays on between visits. */
+function remember(on: boolean) { try { localStorage.setItem('watershed-everyday', on ? '1' : ''); } catch { /* storage is off, so it starts plain each time */ } }
+function recall() { try { return localStorage.getItem('watershed-everyday') === '1'; } catch { return false; } }
 function locate() {
   if (!navigator.geolocation) return toast('This browser can’t share your location. Search for your town instead.');
   toast('Finding where you are', true);
@@ -284,6 +286,7 @@ drawRungs(); drawDetail();
 const started = map.ready().then(() => { refreshLevel(); fromHash(); });
 const fineReady = atlas.openFine().then(async () => { await started; fine = true; drawRungs(); if (state.mode === 'browse') drawDetail(); if (!state.sel) fromHash(); });
 const townsReady = atlas.openTowns().then(async () => { await started; map.setTowns(atlas.towns); });
-Promise.all([started, fineReady, townsReady]).catch((e) => { console.error(e); toast('Part of the map could not be loaded. Reload the page to try again.', true); });
+const labelsReady = loadJson<Labels>('labels.json').then(async (l) => { await townsReady; map.setLabels(l, atlas.towns); if (recall()) { document.querySelector<HTMLInputElement>('[data-layer=everyday]')!.checked = true; map.toggle('everyday', true); } });
+Promise.all([started, fineReady, townsReady, labelsReady]).catch((e) => { console.error(e); toast('Part of the map could not be loaded. Reload the page to try again.', true); });
 await started;
 if (import.meta.env.DEV) Object.assign(window, { app: { atlas, map, state, select, trace, getFlow, search, game } });

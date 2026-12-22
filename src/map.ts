@@ -5,8 +5,8 @@ import {
 } from 'maplibre-gl';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 import 'maplibre-gl/dist/maplibre-gl.css';
-import type { GeoJSON, Geometry } from 'geojson';
-import { DEEPEST, loadJson, type Ref, type Town } from './data';
+import type { Feature, GeoJSON, Geometry } from 'geojson';
+import { DEEPEST, loadJson, type Labels, type Ref, type Town } from './data';
 import { OCEANS, PALETTE } from './palette';
 import type { Pt } from './flow';
 import { registerTiles, unitAt } from './tiles';
@@ -18,7 +18,7 @@ type Expr = ExpressionSpecification;
 export const FIRST_ZOOM = [0, 0, 0, 0, 0, 0, 2, 4, 6];
 const LEVELS = Array.from({ length: DEEPEST }, (_, k) => k + 1);
 const INK = '#122f3e', SEA = '#15485f', LAND = '#3c6673', PAPER = '#f3efe2', RIVER = '#17608c', HOT = '#ff5a36';
-const LABEL = ['Water Italic Medium'], PLACE = ['Place Sans Medium'];
+const LABEL = ['Water Italic Medium'], PLACE = ['Place Sans Medium'], STRONG = ['Place Sans Semibold'];
 const FADE = { duration: 420, delay: 0 };
 
 const on = (s: string): Expr => ['boolean', ['feature-state', s], false];
@@ -31,6 +31,7 @@ const labelSize: Expr = ['interpolate', ['linear'], ['zoom'],
   5, ['interpolate', ['linear'], ['log10', ['get', 'a']], 4, 11, 5.8, 23],
   8, ['interpolate', ['linear'], ['log10', ['get', 'a']], 2.4, 11, 4.4, 23],
   12, ['interpolate', ['linear'], ['log10', ['get', 'a']], 1.2, 13, 3, 24]];
+const broadSize: Expr = ['interpolate', ['linear'], ['zoom'], 2, ['interpolate', ['linear'], ['log10', ['get', 'a']], 5, 9, 6.6, 15], 5, ['interpolate', ['linear'], ['log10', ['get', 'a']], 4, 10.5, 5.8, 21]];
 const riverWidth: Expr = ['interpolate', ['linear'], ['zoom'],
   2, ['max', 0.25, ['*', 0.2, ['-', ['get', 'q'], 13.5]]],
   4, ['max', 0.35, ['*', 0.33, ['-', ['get', 'q'], 12.5]]],
@@ -46,7 +47,24 @@ function upstreamPaint(L: number): FillLayerSpecification['paint'] {
 
 /** Smaller towns appear as the map gets closer. */
 const TOWNS = ['>=', ['get', 'p'], ['step', ['zoom'], 900000, 5, 400000, 6, 120000, 7, 40000, 8, 12000, 9, 3000, 10, 0]] as unknown as FilterSpecification;
+/** The everyday map brings cities in much sooner, by the size of the area they anchor. Generous spacing thins them out where they crowd. */
+const CITIES = ['>=', ['get', 'm'], ['step', ['zoom'], 4000000, 3, 900000, 4, 250000, 5, 90000, 6, 35000, 7, 15000, 8, 6000, 9, 2000, 10, 0]] as unknown as FilterSpecification;
+/** Biggest rivers first. */
+const RIVERS = ['all', ['==', ['get', 'b'], ['step', ['zoom'], 0, 5, 1, 8, 2]], ['>=', ['get', 'q'], ['step', ['zoom'], 17.5, 3, 16.4, 4, 15, 5, 14, 6, 12.6, 7, 11, 8, 0]]] as unknown as FilterSpecification;
+/** Small shifts a watershed's name may make on the everyday map to dodge a town or river name. */
+const NEARBY = [['center', 0, 0], ['center', 0, 0.8], ['center', 0, -0.8], ['center', 1, 0], ['center', -1, 0], ['center', 0, 1.5], ['center', 0, -1.5]].flatMap(([a, x, y]) => [a, [x, y]]);
+/** Cities big enough to steer by from far out. */
+const METRO = 2550000;
+const GREAT_LAKES = ['Lake Superior', 'Lake Michigan', 'Lake Huron', 'Lake Erie', 'Lake Ontario'];
+/** A state's name is abbreviated until there is room for all of it. */
+const stateText: Expr = ['step', ['zoom'], ['get', 'a'], ...[4, 4.5, 5, 5.5, 6, 6.5, 7].flatMap((z) => [z, ['case', ['<=', ['get', 'full'], z], ['get', 'n'], ['get', 'a']]])] as unknown as Expr;
+const townText = { 'icon-image': 'dot', 'icon-padding': 1, 'text-field': ['get', 'n'] as Expr, 'text-variable-anchor': ['left', 'right', 'top-left', 'bottom-left', 'top', 'bottom'] as ('left' | 'right')[], 'text-radial-offset': 0.2, 'text-justify': 'auto' as const, 'text-max-width': 14 };
 const AREAS = new URL(`${import.meta.env.BASE_URL}data/areas.pmtiles`, location.href).href;
+/** The everyday map's own spots for large watersheds. The very largest get first pick of the space, ahead of state names. */
+const broadNames = (id: string): LayerSpecification => ({
+  id, type: 'symbol', source: 'broad', layout: { visibility: 'none', 'text-field': ['get', 'n'], 'text-font': LABEL, 'text-size': broadSize, 'text-max-width': 11, 'text-line-height': 1.05, 'symbol-sort-key': ['-', 0, ['get', 'a']], 'text-padding': 1, 'text-variable-anchor-offset': NEARBY as never },
+  paint: { 'text-color': INK, 'text-halo-color': 'rgba(255,255,255,0.72)', 'text-halo-width': 1.5, 'text-halo-blur': 0.4 },
+});
 function style(): StyleSpecification {
   const areas = { type: 'vector', url: 'pmtiles://' + AREAS } as const;
   const lines = { type: 'vector', url: 'pmtiles://' + new URL(`${import.meta.env.BASE_URL}data/lines.pmtiles`, location.href).href } as const;
@@ -76,6 +94,7 @@ function style(): StyleSpecification {
       layout: { 'line-join': 'round', 'line-cap': 'round' },
       paint: { 'line-color': '#ffffff', 'line-width': 0, 'line-opacity': 0, 'line-opacity-transition': FADE, 'line-width-transition': FADE, 'line-color-transition': FADE },
     })),
+    { id: 'states-case', type: 'line', source: 'states', layout: { visibility: 'none', 'line-join': 'round' }, paint: { 'line-color': '#ffffff', 'line-opacity': 0.6, 'line-width': ['interpolate', ['linear'], ['zoom'], 3, 2.6, 8, 5] } },
     { id: 'states', type: 'line', source: 'states', paint: { 'line-color': INK, 'line-opacity': 0.38, 'line-width': ['interpolate', ['linear'], ['zoom'], 3, 0.6, 8, 1.2], 'line-dasharray': [1, 2.2] } },
     { id: 'nations', type: 'line', source: 'nations', paint: { 'line-color': INK, 'line-opacity': 0.55, 'line-width': 1.2, 'line-dasharray': [3, 2] } },
     ...LEVELS.map((L): LayerSpecification => ({
@@ -89,18 +108,31 @@ function style(): StyleSpecification {
     { id: 'play-link', type: 'line', source: 'play', filter: ['==', ['get', 'k'], 'link'], paint: { 'line-color': INK, 'line-width': 2.4, 'line-dasharray': [1.6, 1.4] } },
     { id: 'path-case', type: 'line', source: 'path', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#ffffff', 'line-width': 7, 'line-opacity': 0.85 } },
     { id: 'path', type: 'line', source: 'path', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-width': 4, 'line-gradient': ['step', ['line-progress'], HOT, 1, HOT] } },
+    { id: 'big-river-names', type: 'symbol', source: 'rivers', minzoom: 5.5,
+      layout: { 'symbol-placement': 'line', 'symbol-spacing': 380, 'text-field': ['get', 'n'], 'text-font': LABEL, 'text-size': ['interpolate', ['linear'], ['get', 'q'], 10, 12, 20, 16], 'text-letter-spacing': 0.04, 'symbol-sort-key': ['-', 0, ['get', 'q']], 'text-max-angle': 45 },
+      paint: { 'text-color': '#0e4f78', 'text-halo-color': 'rgba(255,255,255,0.75)', 'text-halo-width': 1.3 } },
     { id: 'river-names', type: 'symbol', source: 'lines', 'source-layer': 'river', minzoom: 5.5, filter: ['has', 'n'],
       layout: { 'symbol-placement': 'line', 'symbol-spacing': 420, 'text-field': ['get', 'n'], 'text-font': LABEL, 'text-size': ['interpolate', ['linear'], ['get', 'q'], 8, 11, 20, 15], 'text-letter-spacing': 0.04, 'symbol-sort-key': ['-', 0, ['get', 'q']], 'text-max-angle': 30 },
       paint: { 'text-color': '#0e4f78', 'text-halo-color': 'rgba(255,255,255,0.75)', 'text-halo-width': 1.3 } },
+    { id: 'water-names', type: 'symbol', source: 'waters', filter: ['>=', ['zoom'], ['get', 'z']] as unknown as FilterSpecification,
+      layout: { visibility: 'none', 'text-field': ['get', 'n'], 'text-font': LABEL, 'text-size': ['interpolate', ['linear'], ['zoom'], 3, ['case', ['get', 'sea'], 15, 12], 8, ['case', ['get', 'sea'], 21, 16]], 'text-letter-spacing': 0.05, 'text-max-width': 6, 'text-padding': 6 },
+      paint: { 'text-color': ['case', ['get', 'sea'], '#c4dde8', '#0b3f60'], 'text-halo-color': ['case', ['get', 'sea'], 'rgba(21,72,95,0.8)', 'rgba(255,255,255,0.7)'], 'text-halo-width': 1.2 } },
     { id: 'towns', type: 'symbol', source: 'towns', minzoom: 4.5,
       filter: TOWNS,
-      layout: { 'text-field': ['concat', '• ', ['get', 'n']], 'text-font': PLACE, 'text-size': ['interpolate', ['linear'], ['get', 'p'], 1000, 10.5, 1000000, 13], 'symbol-sort-key': ['-', 0, ['get', 'p']], 'text-anchor': 'left', 'text-max-width': 14, 'text-padding': 6 },
+      layout: { ...townText, 'text-font': PLACE, 'text-size': ['interpolate', ['linear'], ['get', 'p'], 1000, 10.5, 1000000, 13], 'symbol-sort-key': ['-', 0, ['get', 'p']], 'text-padding': 6 },
       paint: { 'text-color': '#33474f', 'text-halo-color': 'rgba(255,255,255,0.7)', 'text-halo-width': 1.1 } },
     ...LEVELS.map((L): LayerSpecification => ({
       id: `n${L}`, type: 'symbol', source: 'names', 'source-layer': `n${L}`, layout: {
         visibility: 'none', 'text-field': ['get', 'n'], 'text-font': LABEL, 'text-size': labelSize, 'text-max-width': 7, 'text-line-height': 1.05, 'symbol-sort-key': ['-', 0, ['get', 'a']], 'text-padding': 4 },
       paint: { 'text-color': INK, 'text-halo-color': 'rgba(255,255,255,0.72)', 'text-halo-width': 1.5, 'text-halo-blur': 0.4 },
     })),
+    // what is drawn last gets first pick of the space
+    broadNames('broad-names'),
+    { id: 'metros', type: 'symbol', source: 'towns', maxzoom: 7, layout: { ...townText, visibility: 'none', 'text-font': STRONG, 'text-size': 12.5, 'text-padding': 3, 'symbol-sort-key': ['-', 0, ['get', 'm']] }, paint: { 'text-color': '#14232b', 'text-halo-color': 'rgba(255,255,255,0.85)', 'text-halo-width': 1.2 } },
+    { id: 'state-names', type: 'symbol', source: 'state-points', filter: ['>=', ['zoom'], ['get', 'brief']] as unknown as FilterSpecification,
+      layout: { visibility: 'none', 'text-field': stateText, 'text-font': STRONG, 'text-transform': 'uppercase', 'text-letter-spacing': 0.14, 'text-max-width': 8, 'text-size': ['interpolate', ['linear'], ['zoom'], 3, 10.5, 5, 13, 8, 18], 'text-padding': 2, 'symbol-sort-key': ['get', 'full'] },
+      paint: { 'text-color': ['case', ['get', 'nation'], '#d5e2e6', '#3a2a22'], 'text-opacity': 0.86, 'text-halo-color': ['case', ['get', 'nation'], 'rgba(40,75,88,0.8)', 'rgba(255,255,255,0.72)'], 'text-halo-width': 1.4 } },
+    broadNames('broadest-names'),
   ];
   return {
     version: 8, projection: { type: 'globe' },
@@ -109,12 +141,20 @@ function style(): StyleSpecification {
       focus: areas, lines: { ...lines, attribution: '<a href="https://github.com/internetofwater/ref_rivers">Geoconnex reference rivers</a>' }, names: lines,
       dem: { type: 'raster-dem', tiles: ['https://tiles.mapterhorn.com/{z}/{x}/{y}.webp'], tileSize: 512, maxzoom: 12, encoding: 'terrarium', attribution: '<a href="https://mapterhorn.com/attribution">© Mapterhorn</a>' },
       land: empty, usa: empty, lakes: empty, states: empty, nations: empty,
+      rivers: empty, broad: empty, 'state-points': empty, waters: empty,
       towns: { ...empty, attribution: '<a href="https://www.geonames.org">GeoNames</a> · Natural Earth · U.S. Census Bureau' },
       path: { ...empty, lineMetrics: true }, play: empty,
     },
     sky: { 'atmosphere-blend': ['interpolate', ['linear'], ['zoom'], 0, 0.55, 5, 0] },
     layers,
   };
+}
+
+/** The mark beside a town's name: a dark spot with a pale ring. */
+function dot() {
+  const c = document.createElement('canvas'); c.width = c.height = 14; const x = c.getContext('2d')!;
+  for (const [r, f] of [[6.5, 'rgba(255,255,255,0.85)'], [4.2, '#2a3d46']] as const) { x.beginPath(); x.arc(7, 7, r, 0, Math.PI * 2); x.fillStyle = f; x.fill(); }
+  return x.getImageData(0, 0, 14, 14);
 }
 
 export class Atlasmap {
@@ -136,10 +176,20 @@ export class Atlasmap {
 
   async ready() {
     await new Promise<void>((ok) => (this.gl.loaded() || this.gl.isStyleLoaded() ? ok() : this.gl.once('style.load', () => ok())));
+    this.gl.addImage('dot', dot(), { pixelRatio: 2 });
     await Promise.all(this.base.map(async ([id, d]) => this.data(id, await d)));
   }
   private data(id: string, d: GeoJSON) { (this.gl.getSource(id) as unknown as { setData(d: GeoJSON): void }).setData(d); }
-  setTowns(towns: Town[]) { this.data('towns', { type: 'FeatureCollection', features: towns.map((t) => ({ type: 'Feature', properties: { n: t.name, p: t.pop }, geometry: { type: 'Point', coordinates: t.pt } })) }); }
+  setLabels(l: Labels, towns: Town[]) {
+    this.setTowns(towns, l.metro);
+    const point = (p: Pt, properties: object) => ({ type: 'Feature' as const, properties, geometry: { type: 'Point' as const, coordinates: p } }), set = (id: string, features: Feature[]) => this.data(id, { type: 'FeatureCollection', features });
+    set('state-points', [...l.states.map(({ p, ...rest }) => point(p, rest)), ...l.nations.map(({ n, p }) => point(p, { n, a: n, full: 0, brief: 0, nation: true }))]);
+    set('broad', l.broad.map(({ p, ...rest }) => point(p, rest)));
+    set('waters', [...l.seas.map(({ n, z, p }) => point(p, { n, z, sea: true })), ...l.lakes.map(({ n, z, p }) => point(p, { n, z, sea: false }))]);
+    set('rivers', l.rivers.map((r) => { const c: Pt[] = []; for (let i = 0; i < r.p.length; i += 2) c.push([r.p[i] / 1000, r.p[i + 1] / 1000]); return { type: 'Feature', properties: { n: r.n, q: r.q, b: r.b }, geometry: { type: 'LineString', coordinates: c } }; }));
+    this.gl.setFilter('river-names', ['all', ['has', 'n'], ['<', ['get', 'q'], 10], ['match', ['get', 'n'], l.wrong, false, true]] as unknown as FilterSpecification); // the tiles name only the small ones
+  }
+  setTowns(towns: Town[], metro: number[] = []) { this.data('towns', { type: 'FeatureCollection', features: towns.map((t, i) => ({ type: 'Feature', properties: { n: t.name, p: t.pop, m: metro[i] ?? t.pop }, geometry: { type: 'Point', coordinates: t.pt } })) }); }
 
   /** Cross-fade the map to one level of detail, or to none for a plain map (0). */
   show(level: number) {
@@ -153,7 +203,7 @@ export class Atlasmap {
       this.gl.setPaintProperty(`border${L}`, 'line-width', gap < 0 ? 0 : [1.1, 0.9, 1.3, 1.6, 1.9, 2.1, 2.3, 2.5][gap]);
     }
     if (prev) this.gl.setLayoutProperty(`n${prev}`, 'visibility', 'none');
-    if (level) this.gl.setLayoutProperty(`n${level}`, 'visibility', 'visible');
+    this.names();
     this.hover(null);
   }
 
@@ -191,22 +241,47 @@ export class Atlasmap {
     this.gl.fitBounds(b, { padding, maxZoom: opts.maxZoom ?? 11.5, duration: reduced() ? 0 : 1500, essential: false, pitch: opts.pitch ?? this.gl.getPitch(), bearing: this.gl.getBearing() });
   }
 
-  toggle(what: 'rivers' | 'towns' | 'relief' | 'states', visible: boolean) {
-    const ids = { rivers: ['rivers', 'river-names'], towns: ['towns'], relief: ['relief'], states: ['states', 'nations'] }[what];
-    for (const id of ids) this.gl.setLayoutProperty(id, 'visibility', visible ? 'visible' : 'none');
+  private shown = { everyday: false, names: true, rivers: true, towns: true, states: true, relief: true };
+  private play: { level: 'easy' | 'normal' | 'hard' | 'answer'; marked: string[] } | null = null;
+  toggle(what: keyof Atlasmap['shown'], visible: boolean) { this.shown[what] = visible; this.dress(); }
+  /** Puts the chosen labels and lines on the map. During a game the round decides instead, so nothing gives the answer away. */
+  private dress() {
+    const { gl, shown, play } = this, hard = play?.level === 'hard', answer = play?.level === 'answer', everyday = shown.everyday && !hard;
+    const see = (id: string, yes: boolean) => gl.setLayoutProperty(id, 'visibility', yes ? 'visible' : 'none');
+    const rivers = play ? play.level === 'easy' || answer : shown.rivers, riverNames = play ? answer : shown.rivers, towns = play ? !hard : shown.towns, states = play ? true : shown.states;
+    see('rivers', rivers); gl.setFilter('rivers', play?.level === 'easy' ? ['>=', ['get', 'q'], 17] : null);
+    see('river-names', riverNames); see('big-river-names', riverNames); gl.setFilter('big-river-names', RIVERS); gl.setLayerZoomRange('big-river-names', everyday || answer ? 2 : 5.5, 24);
+    see('relief', play ? !hard : shown.relief); this.names();
+
+    see('states', states); see('nations', states); see('states-case', states && everyday); see('state-names', states && everyday); see('water-names', everyday);
+    gl.setPaintProperty('states', 'line-opacity', everyday ? 0.9 : play ? 0.7 : 0.38); gl.setPaintProperty('states', 'line-width', ['interpolate', ['linear'], ['zoom'], 3, everyday ? 1.1 : 0.6, 8, everyday ? 2.4 : 1.2]); gl.setPaintProperty('states', 'line-dasharray', everyday ? [4, 1.6] : [1, 2.2]);
+    gl.setPaintProperty('nations', 'line-width', everyday ? 2.2 : 1.2); gl.setPaintProperty('nations', 'line-opacity', everyday ? 0.9 : 0.55);
+
+    see('towns', towns); gl.setLayerZoomRange('towns', everyday || play ? 2.5 : 4.5, 24);
+    const free = ['!', ['in', ['get', 'n'], ['literal', play?.marked ?? []]]]; // places marked in a game carry their own label
+    gl.setFilter('towns', ['all', everyday ? CITIES : TOWNS, free, ...(everyday ? [['any', ['>=', ['zoom'], 7], ['<', ['get', 'm'], METRO]]] : [])] as unknown as FilterSpecification);
+    see('metros', towns && everyday); gl.setFilter('metros', ['all', ['>=', ['get', 'm'], METRO], free] as unknown as FilterSpecification);
+    for (const L of LEVELS) { gl.setLayoutProperty(`n${L}`, 'text-variable-anchor-offset', everyday ? (NEARBY as never) : undefined); gl.setLayoutProperty(`n${L}`, 'text-padding', everyday ? 1 : 4); }
+    gl.moveLayer('big-river-names', everyday ? 'broad-names' : 'river-names'); gl.setLayoutProperty('big-river-names', 'symbol-spacing', everyday ? 230 : 380);
+    gl.setLayoutProperty('towns', 'text-padding', everyday ? ['interpolate', ['linear'], ['zoom'], 3, 9, 6, 8, 9, 5] : 6); gl.setLayoutProperty('towns', 'symbol-sort-key', ['-', 0, ['get', everyday ? 'm' : 'p']]);
+    gl.setLayoutProperty('towns', 'text-font', everyday ? ['case', ['>=', ['get', 'm'], 900000], ['literal', STRONG], ['literal', PLACE]] : PLACE);
+    gl.setPaintProperty('towns', 'text-color', everyday ? '#14232b' : '#33474f'); gl.setPaintProperty('towns', 'text-halo-color', everyday ? 'rgba(255,255,255,0.85)' : 'rgba(255,255,255,0.7)');
   }
+
   // ---------------------------------------------------------- the game
   /** The subwatershed at an exact spot, or -1 off the map. */
   unitAt(p: Pt) { return unitAt(AREAS, p); }
   /** What a player gets to see: big rivers only on easy, cities and terrain unless it's hard, and everything once the answer is out. */
-  clues(level: 'easy' | 'normal' | 'hard' | 'answer', marked: string[] = []) {
-    const see = (id: string, yes: boolean) => this.gl.setLayoutProperty(id, 'visibility', yes ? 'visible' : 'none');
-    see('rivers', level === 'easy' || level === 'answer'); see('river-names', level === 'answer'); see('towns', level !== 'hard'); see('relief', level !== 'hard'); see('states', true); see('nations', true);
-    this.gl.setFilter('rivers', level === 'easy' ? ['>=', ['get', 'q'], 17] : null); this.gl.setLayerZoomRange('towns', 2.5, 24);
-    this.gl.setFilter('towns', ['all', TOWNS, ['!', ['in', ['get', 'n'], ['literal', marked]]]] as unknown as FilterSpecification); // marked places carry their own label
-    this.gl.setPaintProperty('states', 'line-opacity', 0.7);
+  /** Names for the level on show. The everyday map has its own spots for the largest ones. */
+  private names() {
+    const { gl, level, shown } = this, own = shown.everyday && this.play?.level !== 'hard' && level <= 3;
+    if (level) gl.setLayoutProperty(`n${level}`, 'visibility', shown.names && !own ? 'visible' : 'none');
+    for (const [id, side] of [['broad-names', '<'], ['broadest-names', '>=']] as const) { gl.setLayoutProperty(id, 'visibility', level && shown.names && own ? 'visible' : 'none'); if (own) gl.setFilter(id, ['all', ['==', ['get', 'l'], level], [side, ['get', 'a'], 400000]]); }
+    // the Great Lakes are watersheds too, so skip the second label when both would show
+    gl.setFilter('water-names', ['all', ['>=', ['zoom'], ['get', 'z']], ...(shown.names && level === 3 ? [['!', ['in', ['get', 'n'], ['literal', GREAT_LAKES]]]] : [])] as unknown as FilterSpecification);
   }
-  endClues() { this.gl.setFilter('rivers', null); this.gl.setFilter('towns', TOWNS); this.gl.setPaintProperty('states', 'line-opacity', 0.38); this.gl.setLayerZoomRange('towns', 4.5, 24); this.draw([]); }
+  clues(level: 'easy' | 'normal' | 'hard' | 'answer', marked: string[] = []) { this.play = { level, marked }; this.dress(); }
+  endClues() { this.play = null; this.dress(); this.draw([]); }
   /** Shapes for the current round: 'state' and 'frame' outlines, the 'divide', and a dashed 'link' from a guess to the answer. */
   draw(shapes: { k: 'state' | 'frame' | 'divide' | 'link'; geometry: Geometry }[]) { this.data('play', { type: 'FeatureCollection', features: shapes.map((s) => ({ type: 'Feature', properties: { k: s.k }, geometry: s.geometry })) }); }
   /** A labelled marker: rain (the given spot), guess, sea (the answer), yes and no (places to pass or avoid). */

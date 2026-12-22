@@ -38,6 +38,12 @@ USGS has two broader levels of its own, but they are administrative regions. The
 - **Terrain shading and 3D** load from Mapterhorn over the internet. Everything else is in `public/data`.
 - **Two names have changed in federal data.** The map labels "Gulf of Mexico (Gulf of America)" and "Lake America (Lake Ontario)", and search finds either.
 
+## Everyday map
+
+**Layers > Everyday map** adds what an ordinary map shows: state names and stronger state borders, cities from far out, and the names of rivers, lakes and seas. The browser remembers the setting. **Watershed names** can be turned off separately. In the game, state and city names follow this setting except on Hard, and river names stay hidden until the answer.
+
+Rivers carry their local name along each stretch (Allegheny, then Ohio). The river dataset only knows the name at the mouth.
+
 ## The game
 
 Press **Play**, or open the site with `#play` on the end of the address. Each game is five rounds, worth up to 1,000 points each:
@@ -106,7 +112,11 @@ node pipeline/export.mjs WORK cities500.txt public/data
 node --no-warnings pipeline/game.mjs WORK public/data
 ```
 
-`verify.mjs` compares every shape's area with the USGS figure, looks for outlines that fail to close, and checks that all 103,068 subwatersheds reach an end point. It exits with an error if any check fails. `game.mjs` picks the game's rounds and saves the divides it scores against. It prints each place and state it matched, so read through them after a data change. After editing only `hierarchy.txt`, start from `units.mjs`.
+```bash
+node --no-warnings pipeline/labels.mjs WORK public/data
+```
+
+`verify.mjs` compares every shape's area with the USGS figure, looks for outlines that fail to close, and checks that all 103,068 subwatersheds reach an end point. It exits with an error if any check fails. `game.mjs` picks the game's rounds and saves the divides it scores against. It prints each place and state it matched, so read through them after a data change. `labels.mjs` writes the everyday map's names and lists the river stretches it renamed. After editing only `hierarchy.txt`, start from `units.mjs`.
 
 ## Sources
 

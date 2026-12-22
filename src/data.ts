@@ -23,6 +23,8 @@ interface RawTable {
 interface Table extends RawTable { count: number; parent: Int32Array; first: Int32Array }
 
 export interface Ref { L: number; i: number }
+/** Everyday names for finding your way around. Rivers are flat runs of [x, y] in 1/1000 degree, in three versions (b) from far to near; `metro` is how big a landmark each of the largest towns is; `broad` places the names of levels 1 to 3 clear of states and cities; `wrong` lists names the tiles would misplace. */
+export interface Labels { states: { n: string; a: string; p: [number, number]; full: number; brief: number }[]; nations: { n: string; p: [number, number] }[]; seas: { n: string; p: [number, number]; z: number }[]; lakes: { n: string; p: [number, number]; z: number }[]; rivers: { n: string; q: number; b: number; p: number[] }[]; metro: number[]; broad: { n: string; l: number; a: number; p: [number, number] }[]; wrong: string[] }
 export interface Town { name: string; state: string; pt: [number, number]; pop: number; h: number }
 
 const base = import.meta.env.BASE_URL;

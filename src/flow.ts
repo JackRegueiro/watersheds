@@ -9,6 +9,13 @@ export interface Journey { path: Pt[]; stops: number[]; legs: Leg[]; km: number;
 const rad = Math.PI / 180;
 export const distance = (a: Pt, b: Pt) => { const s = Math.sin(((b[1] - a[1]) * rad) / 2) ** 2 + Math.cos(a[1] * rad) * Math.cos(b[1] * rad) * Math.sin(((b[0] - a[0]) * rad) / 2) ** 2; return 12742 * Math.asin(Math.min(1, Math.sqrt(s))); };
 
+/**
+ * What people call the river a subwatershed sits on. USGS names a unit on a big river "Side Creek-Big River", so it is the last part.
+ * The river table only knows the name at the mouth, which would call the whole Allegheny "Ohio River".
+ */
+export const localName = (unit: string) => (unit.split('-').pop() ?? '').replace(/^(Upper|Middle|Lower|Headwaters|Outlet|Mouth of|Frontal) +(?!Fork|Branch|Prong)(?=.* )/i, '').replace(/^((North|South|Middle|Main) )?Channel (?=.* River$)/, '').trim();
+export const FLOWS = /(River|Creek|Bayou|Canal|Wash|Fork|Branch|Channel|Slough|Run|Brook|Rio .+|Rio Grande)$/;
+
 interface RiverTable { name: string[]; to: number[]; join: number[]; n: number[]; start: number[] }
 
 export class Flow {
@@ -75,12 +82,9 @@ export class Flow {
       for (let n = this.rivers.to[r], hops = 0; n >= 0 && hops < 5; hops++) { for (let v = this.base[n] + this.rivers.join[r]; v < this.base[n + 1]; v++) push(this.at(v), n); r = n; n = this.rivers.to[r]; }
     }
 
-    // USGS names a unit on a big river "Side Creek-Big River", so the last part is the local river name.
-    // The river table only knows the name at the mouth, which would call the whole Allegheny "Ohio River".
-    const local = stops.map((s) => (nameOf(s).split('-').pop() ?? '').replace(/^(Upper|Middle|Lower|Headwaters|Outlet|Mouth of|Frontal) +(?=.* )/i, '').replace(/^((North|South|Middle|Main) )?Channel (?=.* River$)/, '').trim());
+    const local = stops.map((s) => localName(nameOf(s)));
     const uses = new Map<string, number>(); local.forEach((n) => uses.set(n, (uses.get(n) ?? 0) + 1));
-    const flows = /(River|Creek|Bayou|Canal|Wash|Fork|Branch|Channel|Slough|Run|Brook|Rio .+|Rio Grande)$/;
-    const trusted = local.map((n, i) => (/^Lake |Lake$/.test(n) ? (/^Lake /.test(n) || uses.get(n)! >= 2 || i === local.length - 1 ? n : '') : flows.test(n) && uses.get(n)! >= 3 ? n : ''));
+    const trusted = local.map((n, i) => (/^Lake |Lake$/.test(n) ? (/^Lake /.test(n) || uses.get(n)! >= 2 || i === local.length - 1 ? n : '') : FLOWS.test(n) && uses.get(n)! >= 3 ? n : ''));
     // A river's name at its mouth is a fair guess higher up, unless this trip shows the same river going by another name.
     const alias = new Map<number, string>();
     river.forEach((r, i) => { const t = trusted[stop[i]]; if (r >= 0 && t && !alias.has(r) && !/^Lake |Lake$/.test(t)) alias.set(r, t); });
